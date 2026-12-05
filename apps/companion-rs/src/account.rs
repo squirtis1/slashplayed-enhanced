@@ -29,12 +29,14 @@ use zeroize::Zeroizing;
 /// (research/isideload/README.md, "Anisette"). --anisette names another, such as one you run yourself.
 pub const DEFAULT_ANISETTE: &str = "https://mac-ani.jkcoxson.com";
 
-/// The client identity iloader 2.4.1 sends in place of the server's (its fix for SMS 2FA 403s), which
-/// every request of the login must then claim.
+/// The client identity iloader 2.4.2 sends in place of the server's (its fix for SMS 2FA 403s), which
+/// every request of the login must then claim. 2.4.1's, `<Mac15,7> <macOS;27.0;26A5378j>`, gets a 503 from
+/// GrandSlam's login since about 2026-11-20: its edge refuses a `<macOS;…>` one (upstream's aaf6bb5, #127).
+/// iloader warns this older one may bring back SMS 2FA trouble for some.
 fn client_info_override() -> AnisetteClientInfo {
     AnisetteClientInfo {
-        client_info: "<Mac15,7> <macOS;27.0;26A5378j> <com.apple.AuthKit/1 (com.apple.akd/1.0)>".into(),
-        user_agent: "akd/1.0 CFNetwork/811.5.4".into(),
+        client_info: "<MacBookPro13,3> <Mac OS X;10.12.6;16G29> <com.apple.AuthKit/1 (com.apple.akd/1.0)>".into(),
+        user_agent: "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0".into(),
     }
 }
 
