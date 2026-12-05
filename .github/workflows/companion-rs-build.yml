@@ -59,6 +59,8 @@ jobs:
       PYTHON: ${{ matrix.python }}
       SP_KIT_SHA256: ${{ inputs.kit_sha256 }}
       SP_RELEASE_TAG: ${{ inputs.release_tag }}
+      # The kit downloads from this repository's release (apps/companion-rs/src/kit.rs), a fork's own.
+      SP_KIT_REPO: ${{ github.repository }}
     steps:
       # Line endings as committed (ci.yml says why).
       - name: Keep line endings

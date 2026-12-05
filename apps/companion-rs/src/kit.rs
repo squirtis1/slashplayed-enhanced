@@ -27,7 +27,12 @@ pub fn release_tag() -> String {
 }
 
 pub const ASSET: &str = "slashplayed-device-kit.zip";
-const REPO: &str = "paulstraw/slashplayed";
+/// The GitHub repository whose release holds the kit: SP_KIT_REPO at build time (the workflow sets it to the
+/// repository it runs in, so a fork's build installs that fork's kit), else upstream.
+const REPO: &str = match option_env!("SP_KIT_REPO") {
+    Some(r) => r,
+    None => "paulstraw/slashplayed",
+};
 /// The platform this tool installs for: iPad and iPhone. Vision Pro stays Mac-only (docs).
 pub const PLATFORM: &str = "ios";
 /// The JIT helper's bundle, inside the app (ClientAssembly.helperName).
