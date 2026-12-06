@@ -233,10 +233,11 @@ static void sp_overlay_tick(void) {
         cpu < 0 ? @"?" : [NSString stringWithFormat:@"%d%%", cpu],
         vm.phys_footprint / 1073741824.0, os_proc_available_memory() / 1073741824.0, sp_stats_thermal()];
     [sp_overlay_label sizeToFit];
-    // Top left, inside the safe area (clear of a phone's camera cutout and rounded corners).
+    // Top left, inside the safe area (clear of a phone's camera cutout and rounded corners). 15 pt in,
+    // not 8: at 8 the screen's corner clipped the first digit on the iPhone Duo (about 7 pt, a digit).
     UIEdgeInsets safe = host.safeAreaInsets;
     CGSize size = CGSizeMake(sp_overlay_label.bounds.size.width, sp_overlay_label.bounds.size.height + 4);
-    sp_overlay_label.frame = CGRectMake(safe.left + 8, safe.top + 8, size.width, size.height);
+    sp_overlay_label.frame = CGRectMake(safe.left + 15, safe.top + 8, size.width, size.height);
 }
 #endif
 
