@@ -117,6 +117,7 @@ static const NSTimeInterval sp_joystick_move_hold = 2;
 }
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     if (_touch) return;
+    if (sp_controls_locked()) return;
     for (UITouch *touch in touches) if (touch.type == UITouchTypeDirect || (self.ring && touch.type == UITouchTypePencil)) {
         _touch = touch;
         _pressStart = [touch locationInView:self.joystick.superview];
@@ -326,6 +327,7 @@ static const NSTimeInterval sp_joystick_move_hold = 2;
         self.center = CGPointMake(centers.origin.x + centers.size.width * _position.x,
                                  centers.origin.y + centers.size.height * _position.y);
         _handle.frame = CGRectMake(size - 44, 0, 44, 44);
+        _handle.hidden = sp_controls_locked();  // locked: no move handle to grab
         _shield.frame = CGRectInset(self.bounds, -sp_joystick_touch_margin, -sp_joystick_touch_margin);
         [self drawValue];
     }

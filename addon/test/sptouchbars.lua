@@ -387,6 +387,12 @@ local function gossip()
     QuestFrame:Hide(); GossipFrame:Show(); event("GOSSIP_SHOW"); tick()
 end
 
+-- The camera, for the zoom slider: moves land at once here; a live client eases toward them.
+local cameraDistance = 15
+function GetCameraZoom() return cameraDistance end
+function CameraZoomIn(yards) cameraDistance = math.max(0, cameraDistance - yards) end
+function CameraZoomOut(yards) cameraDistance = cameraDistance + yards end
+
 -- An existing mirror-mode layout must migrate without importing anything from native slots.
 SPTouchBarsDB = { count = 6, utilityCount = 8, spells = {}, utility = {}, version = 1 }
 dofile(path)
@@ -1009,4 +1015,28 @@ click(SPTouchBarsTabspells); click(SPTouchBarsSpell1); SPTouchBarsEditorSelected
 click(SPTouchBarsEditorUndo)
 check(SPTouchBarsDB.spells[1].size == sessionSize, "reopening the editor creates a fresh Undo baseline")
 click(SPTouchBarsEditorDone)
-print("SPTouchBars: ok (native selection inspector, sliders, safe preview, session Undo, independent appearance/glow, secure empty-slot and bar visibility, map control, transparent arrows, quest steps, manual rewards, press feedback, modifier layers, utility spacing, private assignments, native/pet bars, combat, persistence)")
+
+-- The zoom slider: right is closer. It follows the camera when idle and sets the distance when moved.
+check(SPTouchBarsZoom.shown and SPTouchBarsZoom.w == 140 and not SPTouchBarsZoomMover.shown,
+      "the zoom slider is shown at its default length, with no move cover outside editing")
+cameraDistance = 28.5
+for _ = 1, 6 do tick() end
+check(math.abs(SPTouchBarsZoom:GetValue()) < 0.001, "an idle zoom slider follows the camera out to its farthest")
+SPTouchBarsZoom:SetValue(1)
+check(cameraDistance == 0, "sliding fully right zooms all the way in")
+SPTouchBarsZoom:SetValue(0.5)
+check(math.abs(cameraDistance - 14.25) < 0.001, "sliding halfway sets half the farthest distance, from the last target")
+combat = true; updateDrivers(); event("PLAYER_REGEN_DISABLED")
+SPTouchBarsZoom:SetValue(1)
+check(cameraDistance == 0, "the zoom slider works in combat")
+combat = false; updateDrivers(); event("PLAYER_REGEN_ENABLED")
+click(control("Edit layout")); click(SPTouchBarsTabcontrols)
+check(SPTouchBarsZoomMover.shown, "editing covers the zoom slider so a drag moves it")
+SPTouchBarsEditorZoomWidth:SetValue(200)
+check(SPTouchBarsDB.zoom.width == 200 and SPTouchBarsZoom.w == 200, "the inspector sets the zoom slider's length")
+click(SPTouchBarsEditorEnableZoom)
+check(not SPTouchBarsDB.zoom.enabled and not SPTouchBarsZoom.shown, "the inspector hides the zoom slider")
+click(SPTouchBarsEditorEnableZoom)
+click(SPTouchBarsEditorDone)
+check(SPTouchBarsZoom.shown and not SPTouchBarsZoomMover.shown, "Done shows the zoom slider again and removes the cover")
+print("SPTouchBars: ok (native selection inspector, sliders, safe preview, session Undo, independent appearance/glow, secure empty-slot and bar visibility, map control, transparent arrows, quest steps, manual rewards, press feedback, modifier layers, utility spacing, private assignments, native/pet bars, combat, persistence, zoom slider)")

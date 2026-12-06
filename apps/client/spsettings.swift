@@ -51,13 +51,12 @@ private let joystickSizeKey = "sp_joystick_size"
 private let joystickDefaultSize = 108.0  // the slider's 69%
 private let joystickPercentBase = 156.0
 private let joystickSizeRange = 100.0...260.0
-// Optional keyboard overlays use the same literals and size limits as spkeys.m. Tap keys (Menu, Layout) and
-// Zoom start shown when their key was never written; the held keys start hidden.
+// Optional keyboard overlays use the same literals and size limits as spkeys.m. Tap keys (Menu, Layout) start
+// shown when their key was never written; the held keys start hidden.
 private let keyboardButtons = [(name: "ctrl", label: "Ctrl"), (name: "shift", label: "Shift"),
                                (name: "alt", label: "Alt"), (name: "space", label: "Space"),
-                               (name: "menu", label: "Menu"), (name: "layout", label: "Layout"),
-                               (name: "zoom", label: "Zoom")]
-private let keyboardTapKeys: Set<String> = ["menu", "layout", "zoom"]
+                               (name: "menu", label: "Menu"), (name: "layout", label: "Layout")]
+private let keyboardTapKeys: Set<String> = ["menu", "layout"]
 private let keyboardSizeKey = "sp_keyboard_size"
 private let keyboardDefaultSize = 44.0  // the slider's 58%
 private let keyboardPercentBase = 76.0
@@ -68,6 +67,8 @@ private let lookSpeedDefault = 2.0
 private let lookSpeedRange = 0.5...4.0
 // spstats.m's one-line performance overlay at the top of the game; on when unset.
 private let perfOverlayKey = "sp_perf_overlay"
+// Lock Controls: R, the joystick, and the keyboard keys work but don't move (spthumb.m reads it at each touch).
+private let controlsLockedKey = "sp_controls_locked"
 
 private func setChordRightFinger(_ right: Bool) {
     if right { UserDefaults.standard.set(true, forKey: chordRightFingerKey) }
@@ -159,6 +160,7 @@ struct Snapshot {
     var keyboardSize = keyboardDefaultSize
     var lookSpeed = lookSpeedDefault
     var perfOverlay = true
+    var controlsLocked = false
     var games: [Game] = []
     var version = "Unknown"
 }
@@ -210,6 +212,7 @@ final class Settings: ObservableObject {
         let lookSpeed = (UserDefaults.standard.object(forKey: lookSpeedKey) as? NSNumber)?.doubleValue ?? lookSpeedDefault
         s.lookSpeed = lookSpeed.isFinite ? min(lookSpeedRange.upperBound, max(lookSpeedRange.lowerBound, lookSpeed)) : lookSpeedDefault
         s.perfOverlay = UserDefaults.standard.object(forKey: perfOverlayKey) as? Bool ?? true
+        s.controlsLocked = UserDefaults.standard.bool(forKey: controlsLockedKey)
         s.games = flavors.map { flavor in
             var updated: ObjCBool = false
             let version = sp_game_build(flavor, &updated)?["Version"]
@@ -722,14 +725,22 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Hold Ctrl, Shift, or Alt while using a finger, Apple Pencil, R, or another key. Drag a modifier square to move it.")
                 Text("Space works like the modifiers: hold to press it, drag the square to move it.")
-                Text("Tap Menu to open the game menu (Esc). Tap Layout to open the touch-bar layout editor (/sptouch, Forever only). Dragging either one moves it without opening anything.")
-                Text("Swipe up on Zoom to zoom in, down to zoom out. To move Zoom, hold it still until it reads Move, then drag. Size and positions are saved on this device.")
+                Text("Tap Menu to open the game menu (Esc). Tap Layout to open the touch-bar layout editor (/sptouch, Forever only). Dragging either one moves it without opening anything. Size and positions are saved on this device.")
+                Text("Camera zoom is a slider under the minimap, from the touch-bar layout editor (Forever).")
             }
         }
     }
 
     // Finger chords (spevent.m): two fingers right-click, three middle-click, at one finger's spot.
     @ViewBuilder private var touch: some View {
+        Section {
+            Toggle("Lock Controls", isOn: Binding(get: { settings.now.controlsLocked }, set: {
+                settings.now.controlsLocked = $0
+                UserDefaults.standard.set($0, forKey: controlsLockedKey)
+            }))
+        } footer: {
+            Text("R, the joystick, and the keyboard keys keep working but can't be moved, so a thumb that slides while holding one won't drag it away. Turn it off to rearrange them.")
+        }
         Section {
             Toggle("Show R Button", isOn: Binding(get: { settings.now.thumbEnabled }, set: {
                 UserDefaults.standard.set($0, forKey: thumbEnabledKey)

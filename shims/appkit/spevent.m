@@ -759,8 +759,6 @@ static double sp_chord_window(void) {
         [[SPKeyboardButton alloc] initWithName:@"menu" label:@"Menu" tapping:@[@0x29] position:CGPointMake(0.46, 0)],
         [[SPKeyboardButton alloc] initWithName:@"layout" label:@"Layout" tapping:@[@0xE0, @0xE1, @0xE2, @0x45]
                                       position:CGPointMake(0.54, 0)],
-        // Swipe on it to zoom the camera (the scroll wheel): right edge, middle, under the thumb.
-        [[SPKeyboardButton alloc] initZoomWithName:@"zoom" label:@"Zoom" position:CGPointMake(1, 0.5)],
     ];
     for (SPKeyboardButton *button in _keyboardButtons.reverseObjectEnumerator) [self addSubview:button];
     [self bringSubviewToFront:_thumbButton];

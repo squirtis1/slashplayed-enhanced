@@ -4,6 +4,11 @@
 #import <UIKit/UIKit.h>
 #include <math.h>
 
+// Settings > Touch > Lock Controls: R, the joystick, and the keyboard keys still work but don't move, so a
+// thumb that slides while holding one can't drag it off. Read at each touch, so it needs no relayout.
+static NSString *const sp_controls_locked_key = @"sp_controls_locked";
+static BOOL sp_controls_locked(void) { return [NSUserDefaults.standardUserDefaults boolForKey:sp_controls_locked_key]; }
+
 static NSString *const sp_thumb_enabled_key = @"sp_thumb_enabled";
 static NSString *const sp_thumb_position_key = @"sp_thumb_position";
 static NSString *const sp_thumb_size_key = @"sp_thumb_size";
@@ -127,6 +132,7 @@ static BOOL sp_thumb_touch_active(UITouch *touch) {
     CGFloat dx = at.x - _fingerStart.x, dy = at.y - _fingerStart.y;
     // A resting thumb can drift slightly without relocating the button.
     if (!_dragging && hypot(dx, dy) < 10) return;
+    if (!_dragging && sp_controls_locked()) return;
     _dragging = YES;
     self.center = [self clampedCenter:CGPointMake(_centerStart.x + dx, _centerStart.y + dy)];
     _position = CGPointMake(_centers.size.width ? (self.center.x - _centers.origin.x) / _centers.size.width : 0,

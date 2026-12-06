@@ -164,32 +164,22 @@ static void sp_test_keyboard_taps(SPInputView *view) {
                   ((SPEvent *)sp_events.lastObject)->type == SPKeyUp && !sp_repeat_key,
                   @"Space drags like the modifiers, saves its spot, and releases on lift.");
 
-    [defaults removeObjectForKey:@"sp_zoom_enabled"]; [view setNeedsLayout]; [view layoutIfNeeded];
-    SPKeyboardButton *zoom = sp_test_keyboard_button(view, @"zoom");
-    sp_test_check(!zoom.hidden, @"Zoom starts shown.");
+    [defaults setBool:YES forKey:@"sp_controls_locked"];
     [sp_events removeAllObjects];
-    initial = zoom.center;
-    SPTestTouch *swipe = sp_test_touch(zoom, initial); event = sp_test_event(@[swipe]);
-    sp_test_send(swipe, UITouchPhaseBegan, event);
-    sp_test_check(sp_events.count == 0, @"Touching Zoom sends nothing by itself.");
-    for (int step = 1; step <= 3; step++) { swipe.at = CGPointMake(initial.x, initial.y - 20 * step); sp_test_send(swipe, UITouchPhaseMoved, event); }
-    sp_test_send(swipe, UITouchPhaseEnded, event);
-    BOOL upward = sp_events.count >= 3;
-    for (SPEvent *e in sp_events) upward = upward && e->type == SPScrollWheel && e->scrollingDeltaY >= 0;
-    sp_test_check(upward && ((SPEvent *)sp_events.firstObject)->phase == 1 && ((SPEvent *)sp_events.lastObject)->phase == 8 &&
-                  CGPointEqualToPoint(zoom.center, initial),
-                  @"Swiping up on Zoom scrolls the wheel up (zoom in) in one gesture, and Zoom stays put.");
-    [sp_events removeAllObjects];
-    swipe = sp_test_touch(zoom, initial); event = sp_test_event(@[swipe]);
-    sp_test_send(swipe, UITouchPhaseBegan, event);
-    swipe.at = CGPointMake(initial.x, initial.y + 40); sp_test_send(swipe, UITouchPhaseMoved, event);
-    sp_test_send(swipe, UITouchPhaseEnded, event);
-    sp_test_check(sp_events.count >= 2 && ((SPEvent *)sp_events.firstObject)->scrollingDeltaY < 0, @"Swiping down on Zoom zooms out.");
+    initial = space.center;
+    drag = sp_test_touch(space, initial); event = sp_test_event(@[drag]);
+    sp_test_send(drag, UITouchPhaseBegan, event);
+    drag.at = CGPointMake(initial.x - 120, initial.y - 90);
+    sp_test_send(drag, UITouchPhaseMoved, event); sp_test_send(drag, UITouchPhaseEnded, event);
+    sp_test_check(CGPointEqualToPoint(space.center, initial) && sp_events.count == 2 &&
+                  ((SPEvent *)sp_events.firstObject)->type == SPKeyDown && ((SPEvent *)sp_events.lastObject)->type == SPKeyUp,
+                  @"Locked, a sliding thumb doesn't move Space, and Space still presses and releases.");
+    [defaults removeObjectForKey:@"sp_controls_locked"];
 
     [defaults setDouble:152 forKey:sp_keyboard_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
     sp_test_check(space.bounds.size.width == 152 && layout.bounds.size.width == 152, @"The shared size setting scales every key.");
     [defaults removeObjectForKey:sp_keyboard_size_key];
-    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"space", @"menu", @"layout", @"zoom"]) {
+    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"space", @"menu", @"layout"]) {
         [defaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_position", name]];
         [defaults setBool:NO forKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
     }

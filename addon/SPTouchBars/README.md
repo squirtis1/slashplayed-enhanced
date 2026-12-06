@@ -182,6 +182,10 @@ Shrinking the configured count still removes the excess slots from the editor.
 outside the minimap, opens/closes WoW's world map, and can be dragged and resized in Edit layout like
 Interact and Target. Editing selects the button without opening the map.
 
+A **zoom slider** sits under the minimap: slide right to zoom the camera in, left to zoom out (a touch
+can't turn the scroll wheel). It follows the camera when you zoom another way. In Edit layout, drag it to
+move it; the Controls tab turns it on or off and sets its length. Reset positions puts it back.
+
 The set switch uses smooth, rounded arrows drawn from an original SVG, inside a hollow circular border with a light 12% tint
 and a larger centered set/modifier label. The icon scales with the button size and tints on selection or press.
 The addon ships the antialiased `SPTouchBars.tga`; `art/cycle.svg` is the editable source and

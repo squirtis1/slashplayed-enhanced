@@ -9,7 +9,10 @@ All notable changes to Slashplayed are documented here. The format is based on
 ### Added
 
 - Menu and Layout buttons: tap Menu to open the game menu, or Layout to open the touch-bar editor.
-- A Zoom button: swipe up on it to zoom the camera in, down to zoom out.
+- A camera zoom slider under the minimap (Forever): slide right to zoom in, left to zoom out. Its
+  length, and whether it shows, are in the touch-bar layout editor's Controls tab.
+- Lock Controls in Settings > Touch: R, the joystick, and the keyboard keys keep working but can't
+  be dragged out of place.
 - Copy and paste in the game's text boxes: Cmd+V pastes from the device's clipboard (an addon's
   import code, a macro), and Cmd+C copies to it.
 - Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as

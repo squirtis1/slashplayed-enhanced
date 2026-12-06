@@ -11,7 +11,7 @@ local handledQuests, questNPC = {}, nil
 local spells, tools = {}, {}
 local editing, selected, refreshPanel, editPage = false, nil, nil, 1
 local initialized, pendingInit = false, false
-local apply, defaultBarsContainer, openOutlinePicker
+local apply, defaultBarsContainer, openOutlinePicker, placeZoom
 local previewing, editSnapshot = false, nil
 local function isSelected(button)
     return editing and not previewing and selected and (selected == button or selected.kind == "utility" and button.kind == "utility")
@@ -144,6 +144,13 @@ local function loadSettings()
         config.enabled = config.enabled ~= false
         db.controls[key] = config
     end
+    -- The zoom slider: under the minimap until it's dragged somewhere (then x, y like the others).
+    if type(db.zoom) ~= "table" then db.zoom = {} end
+    db.zoom.enabled = db.zoom.enabled ~= false
+    db.zoom.width = number(db.zoom.width, 140, 80, 320)
+    if type(db.zoom.x) == "number" and type(db.zoom.y) == "number" then
+        db.zoom.x, db.zoom.y = number(db.zoom.x, 0.5, 0, 1), number(db.zoom.y, 0.5, 0, 1)
+    else db.zoom.x, db.zoom.y = nil, nil end
 end
 
 local function binding(button) return db.bindings[button:GetAttribute("binding")] end
@@ -786,6 +793,7 @@ apply = function()
     if refreshPanel then refreshPanel() end
     updateDefaultBars()
     updateInteractIcon()
+    if placeZoom then placeZoom() end
     if refreshSettings then refreshSettings() end
 end
 local function control(parent, label, x, y, width, callback)
@@ -841,6 +849,7 @@ local function resetPositions()
         db.controls[key] = defaultControl(key)
         db.controls[key].enabled = enabled
     end
+    db.zoom.x, db.zoom.y = nil, nil
     apply()
 end
 local function createPanel()
@@ -964,7 +973,7 @@ local function createPanel()
         function() return db.utilityLayout.spacing end, function(value) db.utilityLayout.spacing = value end)
     links(utilityPage, 232)
     label(utilityPage, "Drag any utility icon to move the whole bar.\nSize and spacing apply to the entire grid.", 16, -280)
-    local controlsPage = page("Controls", 348)
+    local controlsPage = page("Controls", 476)
     local controlButtons = {}
     for i, info in ipairs({ {"map", "Map", 4}, {"interact", "Interact", 1}, {"target", "Target", 2}, {"switch", "Set arrows", 3} }) do
         local key, index = info[1], info[3]
@@ -974,11 +983,15 @@ local function createPanel()
         toggle(controlsPage, "Enable" .. key, "", (i - 1) * 44,
             function() return db.controls[key].enabled end, function(value) db.controls[key].enabled = value end)
     end
-    range(controlsPage, "ControlSize", "Selected control size", 192, 44, 140, 4,
+    toggle(controlsPage, "EnableZoom", "Zoom slider", 176,
+        function() return db.zoom.enabled end, function(value) db.zoom.enabled = value end)
+    range(controlsPage, "ControlSize", "Selected control size", 236, 44, 140, 4,
         function() return selected and selected.kind == "controls" and configFor(selected).size or nil end,
         function(value) if selected then configFor(selected).size = value end end)
-    button(controlsPage, "ControlAppearance", "Border & glow", 16, 260, 288, function() navigate("appearance") end)
-    label(controlsPage, "Tap a name to select, or toggle On / Off.\nDrag the selected control in the game.", 16, -308)
+    range(controlsPage, "ZoomWidth", "Zoom slider length", 304, 80, 320, 10,
+        function() return db.zoom.width end, function(value) db.zoom.width = value end)
+    button(controlsPage, "ControlAppearance", "Border & glow", 16, 372, 288, function() navigate("appearance") end)
+    label(controlsPage, "Tap a name to select, or toggle On / Off.\nDrag the selected control, or the zoom\nslider, in the game.", 16, -420)
     local appearance = page("Appearance", 368)
     button(appearance, "AppearanceBack", "< Back to layout", 16, 0, 288, function() navigate("layout") end)
     local appearanceLabel = label(appearance, "", 16, -52)
@@ -1228,6 +1241,79 @@ local function createSettings()
     end
 
 end
+-- A horizontal camera-zoom slider: right is closer, left farther. A touch can't turn the scroll wheel the
+-- game zooms with, so the slider sets the distance itself. Its value follows the camera (the wheel, a
+-- keybinding) except while a finger holds it and for a moment after, while the camera eases to the target.
+-- An ordinary frame, not a secure one: the camera calls aren't protected, so it works in combat too.
+local zoomBar, zoomTarget, zoomSyncing, zoomIdle = nil, nil, false, 0
+local function zoomMax()
+    local factor = tonumber(GetCVar and GetCVar("cameraDistanceMaxZoomFactor")) or 1.9
+    return 15 * clamp(factor, 1, 4)  -- the client's base 15 yards times its max-zoom factor
+end
+local function syncZoom()
+    if not zoomBar or not GetCameraZoom then return end
+    zoomSyncing = true
+    zoomBar:SetValue(1 - clamp(GetCameraZoom() / zoomMax(), 0, 1))
+    zoomSyncing, zoomTarget = false, nil
+end
+placeZoom = function()
+    if not zoomBar then return end
+    local config = db.zoom
+    zoomBar:SetSize(config.width, 20)
+    zoomBar:ClearAllPoints()
+    if config.x then zoomBar:SetPoint("CENTER", UIParent, "BOTTOMLEFT", config.x * UIParent:GetWidth(), config.y * UIParent:GetHeight())
+    else zoomBar:SetPoint("TOP", Minimap, "BOTTOM", 0, -48) end  -- below the minimap's coordinates and zone lines
+    zoomBar:SetShown(config.enabled)
+    zoomBar.mover:SetShown(editing and not previewing)
+end
+local function createZoom()
+    if not (CameraZoomIn and CameraZoomOut and GetCameraZoom) then return end
+    zoomBar = CreateFrame("Slider", "SPTouchBarsZoom", UIParent, "MinimalSliderTemplate")
+    zoomBar:SetFrameStrata("MEDIUM")
+    zoomBar:SetMinMaxValues(0, 1)
+    zoomBar:SetValueStep(0.01)
+    zoomBar:SetHitRectInsets(-10, -10, -16, -16)  -- a fingertip, not a cursor point
+    zoomBar:SetMovable(true)
+    zoomBar:SetClampedToScreen(true)
+    local back = zoomBar:CreateTexture(nil, "BACKGROUND")
+    back:SetPoint("TOPLEFT", -22, 4); back:SetPoint("BOTTOMRIGHT", 22, -4)
+    back:SetColorTexture(0, 0, 0, 0.3)
+    for _, info in ipairs({ { "-", "RIGHT", "LEFT", -6 }, { "+", "LEFT", "RIGHT", 6 } }) do
+        local sign = zoomBar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        sign:SetPoint(info[2], zoomBar, info[3], info[4], 0)
+        sign:SetText(info[1])
+    end
+    zoomBar:SetScript("OnValueChanged", function(_, value)
+        if zoomSyncing then return end
+        local target = (1 - value) * zoomMax()
+        local from = zoomTarget or GetCameraZoom()
+        -- From the last target, not the live distance, which lags while the camera eases.
+        if target > from then CameraZoomOut(target - from) elseif target < from then CameraZoomIn(from - target) end
+        zoomTarget, zoomIdle = target, 0
+    end)
+    zoomBar:SetScript("OnUpdate", function(_, elapsed)
+        zoomIdle = zoomIdle + elapsed
+        local held = zoomBar.IsDraggingThumb and zoomBar:IsDraggingThumb()
+        if held then zoomIdle = 0 elseif zoomIdle > 1 then zoomIdle = 0; syncZoom() end
+    end)
+    -- While editing, a cover takes the touch, so dragging moves the slider instead of zooming.
+    local mover = CreateFrame("Button", "SPTouchBarsZoomMover", zoomBar, "BackdropTemplate")
+    mover:SetPoint("TOPLEFT", -22, 8); mover:SetPoint("BOTTOMRIGHT", 22, -8)
+    mover:SetFrameLevel(zoomBar:GetFrameLevel() + 5)
+    mover:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    mover:SetBackdropColor(0.95, 0.69, 0.25, 0.15)
+    mover:SetBackdropBorderColor(0.95, 0.69, 0.25, 1)
+    mover:SetScript("OnMouseDown", function() if not InCombatLockdown() then zoomBar:StartMoving() end end)
+    mover:SetScript("OnMouseUp", function()
+        zoomBar:StopMovingOrSizing()
+        local x, y = zoomBar:GetCenter()
+        if x and y then
+            db.zoom.x, db.zoom.y = clamp(x / UIParent:GetWidth(), 0, 1), clamp(y / UIParent:GetHeight(), 0, 1)
+        end
+        placeZoom()
+    end)
+    syncZoom()
+end
 local function initialize()
     if initialized then return end
     if InCombatLockdown() then pendingInit = true; return end
@@ -1307,6 +1393,7 @@ local function initialize()
     RegisterStateDriver(utility, "visibility", visibility)
     RegisterStateDriver(controlsHeader, "visibility", visibility)
     controlsHeader:SetAttribute("_onstate-combat", COMBAT_SNIPPET)
+    createZoom()
     createPanel()
     createSettings()
     -- The device's on-screen Layout key sends Ctrl+Shift+Alt+F12 (shims/appkit/spkeys.m): bound here,

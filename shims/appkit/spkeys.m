@@ -1,9 +1,7 @@
 // Optional touch-owned keyboard keys, all the same square that drags to a new spot like R. Ctrl, Shift,
 // Alt, and Space hold their key while touched. Menu and Layout are tap keys: a tap that doesn't drag
 // sends their keys (Esc; Ctrl+Shift+Alt+F12, which SPTouchBars binds to its layout editor) on lift, so
-// dragging one to move it never opens anything. Zoom turns a vertical swipe on it into the scroll wheel
-// (up zooms in, as the wheel turned up does); to move it, hold it still until it reads Move, then drag.
-// Tap keys and Zoom start shown; the held keys start hidden.
+// dragging one to move it never opens anything. Tap keys start shown; the held keys start hidden.
 static NSString *const sp_keyboard_size_key = @"sp_keyboard_size";
 // 44 is the slider's 58% (of 76, the original default): small enough to leave the game visible on a phone.
 static const CGFloat sp_keyboard_default_size = 44, sp_keyboard_min_size = 44, sp_keyboard_max_size = 152;
@@ -13,7 +11,6 @@ static const CGFloat sp_keyboard_default_size = 44, sp_keyboard_min_size = 44, s
 - (instancetype)initWithName:(NSString *)name label:(NSString *)label usage:(unsigned)usage position:(CGPoint)position;
 - (instancetype)initWithName:(NSString *)name label:(NSString *)label tapping:(NSArray<NSNumber *> *)usages
                     position:(CGPoint)position;
-- (instancetype)initZoomWithName:(NSString *)name label:(NSString *)label position:(CGPoint)position;
 - (void)layoutInRect:(CGRect)rect;
 - (void)cancelInput;
 - (void)syncWithEvent:(UIEvent *)event;
@@ -29,14 +26,7 @@ static const CGFloat sp_keyboard_default_size = 44, sp_keyboard_min_size = 44, s
     CGPoint _position, _defaultPosition, _fingerStart, _centerStart;
     CGRect _centers;
     BOOL _moving, _keyDown;
-    BOOL _zoom, _zooming;      // Zoom: whether this is it, and whether this touch has scrolled
-    NSString *_text;           // the label at rest (Zoom shows Move while it can be dragged)
-    CGPoint _zoomLast;
-    NSUInteger _holdGeneration;
 }
-// How long Zoom must be held still before it can be dragged, and how far a finger may wander meanwhile.
-static const NSTimeInterval sp_zoom_move_hold = 0.5;
-static const CGFloat sp_zoom_slop = 6;
 - (instancetype)initWithName:(NSString *)name label:(NSString *)label usage:(unsigned)usage position:(CGPoint)position {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
     _name = name; _usage = usage; _position = _defaultPosition = position;
@@ -54,7 +44,6 @@ static const CGFloat sp_zoom_slop = 6;
     _face = [UIView new]; _face.userInteractionEnabled = NO;
     _face.layer.cornerRadius = 8; _face.layer.borderWidth = 1.5;
     [self addSubview:_face];
-    _text = label;
     _label = [UILabel new]; _label.text = label; _label.textAlignment = NSTextAlignmentCenter;
     _label.adjustsFontSizeToFitWidth = YES; _label.minimumScaleFactor = 0.5;
     [_face addSubview:_label];
@@ -66,12 +55,6 @@ static const CGFloat sp_zoom_slop = 6;
     if (!(self = [self initWithName:name label:label usage:0 position:position])) return nil;
     _tap = [usages copy];
     self.accessibilityHint = @"Tap to press this key. Drag to save a new position.";
-    return self;
-}
-- (instancetype)initZoomWithName:(NSString *)name label:(NSString *)label position:(CGPoint)position {
-    if (!(self = [self initWithName:name label:label usage:0 position:position])) return nil;
-    _zoom = YES;
-    self.accessibilityHint = @"Swipe up to zoom in and down to zoom out. Hold still until it reads Move, then drag to save a new position.";
     return self;
 }
 - (NSString *)name { return _name; }
@@ -95,25 +78,7 @@ static const CGFloat sp_zoom_slop = 6;
     for (NSNumber *u in _tap) sp_touch_key(u.unsignedIntValue, YES);
     for (NSNumber *u in _tap.reverseObjectEnumerator) sp_touch_key(u.unsignedIntValue, NO);
 }
-// One scroll-wheel step from Zoom's finger, shaped like a trackpad scroll (spevent.m's scroll:). AppKit's
-// y is up, so a finger moving up (UIKit's y shrinking) is a positive delta: the wheel turned up, zoom in.
-// phase: 1 began, 4 changed, 8 ended.
-- (void)scrollBy:(CGFloat)dy phase:(NSUInteger)phase {
-    SPEvent *e = sp_event(SPScrollWheel);
-    e->scrollingDeltaY = -dy;
-    e->deltaY = e->scrollingDeltaY / 10;
-    e->precise = YES;
-    e->phase = phase;
-    sp_post(e);
-}
-- (void)endZoom {
-    if (_zooming) [self scrollBy:0 phase:8];
-    _zooming = NO;
-    _holdGeneration++;
-    _label.text = _text;
-}
 - (void)cancelInput {
-    [self endZoom];
     [self releaseKey];
     _touch = nil;
     [self endMove];
@@ -134,7 +99,7 @@ static const CGFloat sp_zoom_slop = 6;
     CGRect centers = room ? CGRectInset(rect, outer / 2 + 8, outer / 2 + 8) : CGRectZero;
     // Held keys start hidden; tap keys start shown. Settings writes the key either way once toggled.
     id saved = [defaults objectForKey:_enabledKey];
-    BOOL enabled = [saved isKindOfClass:NSNumber.class] ? [saved boolValue] : _tap != nil || _zoom;
+    BOOL enabled = [saved isKindOfClass:NSNumber.class] ? [saved boolValue] : _tap != nil;
     if (!enabled || !room || !CGRectEqualToRect(centers, _centers)) [self cancelInput];
     self.hidden = !enabled || !room;
     if (self.hidden) return;
@@ -170,33 +135,16 @@ static const CGFloat sp_zoom_slop = 6;
     for (UITouch *touch in touches) if (touch.type == UITouchTypeDirect || touch.type == UITouchTypePencil) {
         _touch = touch;
         _fingerStart = [touch locationInView:self.superview]; _centerStart = self.center;
-        if (!_tap && !_zoom) { sp_touch_key(_usage, YES); _keyDown = YES; }
+        if (!_tap) { sp_touch_key(_usage, YES); _keyDown = YES; }
         [self setHighlighted:YES];
-        if (_zoom) {
-            _zoomLast = _fingerStart;
-            NSUInteger generation = ++_holdGeneration;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(sp_zoom_move_hold * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                if (generation != self->_holdGeneration || !self->_touch || self->_zooming) return;
-                self->_moving = YES;  // still and unscrolled: from here the finger drags the square
-                self->_fingerStart = [self->_touch locationInView:self.superview]; self->_centerStart = self.center;
-                self->_label.text = @"Move";
-            });
-        }
         break;
     }
 }
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     if (!_touch || ![touches containsObject:_touch]) return;
     CGPoint at = [_touch locationInView:self.superview];
-    if (_zoom && !_moving) {
-        if (!_zooming && hypot(at.x - _fingerStart.x, at.y - _fingerStart.y) < sp_zoom_slop) return;
-        CGFloat dy = at.y - _zoomLast.y;
-        _zoomLast = at;
-        if (!_zooming) { _zooming = YES; _holdGeneration++; [self scrollBy:dy phase:1]; }
-        else if (dy) [self scrollBy:dy phase:4];
-        return;
-    }
     if (!_moving && hypot(at.x - _fingerStart.x, at.y - _fingerStart.y) < 10) return;
+    if (!_moving && sp_controls_locked()) return;  // locked: the key stays put and still works
     _moving = YES;  // measured from where the finger landed, so the square tracks it from the first point
     [self moveWithTouch:_touch];
 }
@@ -204,7 +152,6 @@ static const CGFloat sp_zoom_slop = 6;
     if (_touch && [touches containsObject:_touch]) {
         [self touchesMoved:touches withEvent:event];
         if (_tap && !_moving) [self sendTap];
-        [self endZoom];
         [self releaseKey]; _touch = nil; [self endMove];
     }
 }
