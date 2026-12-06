@@ -1356,6 +1356,7 @@ local function createZoom()
     end)
     -- While editing, a cover takes the touch, so dragging moves the slider instead of zooming.
     local mover = CreateFrame("Button", "SPTouchBarsZoomMover", zoomBar, "BackdropTemplate")
+    zoomBar.mover = mover
     mover:SetPoint("TOPLEFT", -22, 8); mover:SetPoint("BOTTOMRIGHT", 22, -8)
     mover:SetFrameLevel(zoomBar:GetFrameLevel() + 5)
     mover:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })

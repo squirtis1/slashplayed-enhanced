@@ -181,7 +181,7 @@ static void sp_test_keyboard_taps(SPInputView *view) {
     [defaults removeObjectForKey:@"sp_chat_enabled"]; [view setNeedsLayout]; [view layoutIfNeeded];
     SPKeyboardButton *chat = sp_test_keyboard_button(view, @"chat");
     sp_test_check(!chat.hidden, @"Chat starts shown.");
-    SPTestTouch *tap = sp_test_touch(chat, chat.center); event = sp_test_event(@[tap]);
+    tap = sp_test_touch(chat, chat.center); event = sp_test_event(@[tap]);
     sp_test_send(tap, UITouchPhaseBegan, event); sp_test_send(tap, UITouchPhaseEnded, event);
     sp_test_check(sp_chat_composer.superview == view, @"Tapping Chat opens the composer over the game.");
     [sp_chat_composer close];
