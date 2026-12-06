@@ -51,12 +51,13 @@ private let joystickSizeKey = "sp_joystick_size"
 private let joystickDefaultSize = 108.0  // the slider's 69%
 private let joystickPercentBase = 156.0
 private let joystickSizeRange = 100.0...260.0
-// Optional keyboard overlays use the same literals and size limits as spkeys.m. Tap keys (Menu, Layout) start
+// Optional keyboard overlays use the same literals and size limits as spkeys.m. Tap keys (Menu, Layout, Chat) start
 // shown when their key was never written; the held keys start hidden.
 private let keyboardButtons = [(name: "ctrl", label: "Ctrl"), (name: "shift", label: "Shift"),
                                (name: "alt", label: "Alt"), (name: "space", label: "Space"),
-                               (name: "menu", label: "Menu"), (name: "layout", label: "Layout")]
-private let keyboardTapKeys: Set<String> = ["menu", "layout"]
+                               (name: "menu", label: "Menu"), (name: "layout", label: "Layout"),
+                               (name: "chat", label: "Chat")]
+private let keyboardTapKeys: Set<String> = ["menu", "layout", "chat"]
 private let keyboardSizeKey = "sp_keyboard_size"
 private let keyboardDefaultSize = 44.0  // the slider's 58%
 private let keyboardPercentBase = 76.0
@@ -726,6 +727,7 @@ struct SettingsView: View {
                 Text("Hold Ctrl, Shift, or Alt while using a finger, Apple Pencil, R, or another key. Drag a modifier square to move it.")
                 Text("Space works like the modifiers: hold to press it, drag the square to move it.")
                 Text("Tap Menu to open the game menu (Esc). Tap Layout to open the touch-bar layout editor (/sptouch, Forever only). Dragging either one moves it without opening anything. Size and positions are saved on this device.")
+                Text("Tap Chat for the on-screen keyboard: Chat sends a message or /command, Type types into the game text box you tapped first, and Paste pastes the clipboard into it.")
                 Text("Camera zoom is a slider under the minimap, from the touch-bar layout editor (Forever).")
             }
         }

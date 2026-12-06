@@ -693,6 +693,7 @@ static double sp_chord_window(void) {
 #include "spthumb.m"
 #include "spjoystick.m"
 #include "spkeys.m"
+#include "spchat.m"
 #endif
 
 @implementation SPInputView {
@@ -749,6 +750,7 @@ static double sp_chord_window(void) {
     _joystick = [[SPJoystick alloc] initWithFrame:CGRectZero];
     [self addSubview:_joystick];
     [self bringSubviewToFront:_thumbButton];  // R remains usable if its target overlaps the touch shield
+    __weak SPInputView *weakSelf = self;  // the keys keep their blocks, and the view keeps the keys
     _keyboardButtons = @[
         [[SPKeyboardButton alloc] initWithName:@"ctrl" label:@"Ctrl" usage:0xE0 position:CGPointMake(0.32, 1)],
         [[SPKeyboardButton alloc] initWithName:@"shift" label:@"Shift" usage:0xE1 position:CGPointMake(0.44, 1)],
@@ -759,6 +761,9 @@ static double sp_chord_window(void) {
         [[SPKeyboardButton alloc] initWithName:@"menu" label:@"Menu" tapping:@[@0x29] position:CGPointMake(0.46, 0)],
         [[SPKeyboardButton alloc] initWithName:@"layout" label:@"Layout" tapping:@[@0xE0, @0xE1, @0xE2, @0x45]
                                       position:CGPointMake(0.54, 0)],
+        // The on-screen keyboard's composer (spchat.m): chat, typing into a focused box, or paste.
+        [[SPKeyboardButton alloc] initWithName:@"chat" label:@"Chat" action:^{ if (weakSelf) sp_chat_open(weakSelf); }
+                                      position:CGPointMake(0.62, 0)],
     ];
     for (SPKeyboardButton *button in _keyboardButtons.reverseObjectEnumerator) [self addSubview:button];
     [self bringSubviewToFront:_thumbButton];

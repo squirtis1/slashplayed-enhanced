@@ -11,6 +11,11 @@ All notable changes to Slashplayed are documented here. The format is based on
 - Menu and Layout buttons: tap Menu to open the game menu, or Layout to open the touch-bar editor.
 - A camera zoom slider under the minimap (Forever): slide right to zoom in, left to zoom out. Its
   length, and whether it shows, are in the touch-bar layout editor's Controls tab.
+- An on-screen keyboard: tap Chat for a text bar with the iPhone keyboard (dictation and paste work
+  in it). Chat sends a message or /command, Type types into the game text box you tapped, and Paste
+  pastes the clipboard into it, for a long addon import code.
+- Grid snap for spell circles in the touch-bar layout editor (Spells > Grid snap): circles snap to
+  faint guide lines, with separate column and row sizes, and it can be turned off.
 - Lock Controls in Settings > Touch: R, the joystick, and the keyboard keys keep working but can't
   be dragged out of place.
 - Copy and paste in the game's text boxes: Cmd+V pastes from the device's clipboard (an addon's

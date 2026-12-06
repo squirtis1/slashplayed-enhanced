@@ -176,10 +176,39 @@ static void sp_test_keyboard_taps(SPInputView *view) {
                   @"Locked, a sliding thumb doesn't move Space, and Space still presses and releases.");
     [defaults removeObjectForKey:@"sp_controls_locked"];
 
+    // Chat: the key opens the composer; a line goes out as Enter, its keys (Shift where the US layout
+    // needs it), and Enter.
+    [defaults removeObjectForKey:@"sp_chat_enabled"]; [view setNeedsLayout]; [view layoutIfNeeded];
+    SPKeyboardButton *chat = sp_test_keyboard_button(view, @"chat");
+    sp_test_check(!chat.hidden, @"Chat starts shown.");
+    SPTestTouch *tap = sp_test_touch(chat, chat.center); event = sp_test_event(@[tap]);
+    sp_test_send(tap, UITouchPhaseBegan, event); sp_test_send(tap, UITouchPhaseEnded, event);
+    sp_test_check(sp_chat_composer.superview == view, @"Tapping Chat opens the composer over the game.");
+    [sp_chat_composer close];
+    sp_test_check(!sp_chat_composer.superview, @"The composer closes.");
+    [sp_events removeAllObjects];
+    sp_chat_send(@"Hi /", 0);
+    NSMutableArray<SPEvent *> *downs = [NSMutableArray array];
+    for (SPEvent *e in sp_events) if (e->type == SPKeyDown) [downs addObject:e];
+    BOOL shifted = NO;
+    for (SPEvent *e in sp_events)
+        if (e->type == SPKeyDown && [e->characters isEqualToString:@"H"]) shifted = (e->modifierFlags & SPShift) != 0;
+    sp_test_check(downs.count == 6 && downs.firstObject->keyCode == sp_hid_to_mac[0x28] &&
+                  downs[1]->keyCode == sp_hid_to_mac[0x0B] && shifted &&
+                  downs[3]->keyCode == sp_hid_to_mac[0x2C] && downs[4]->keyCode == sp_hid_to_mac[0x38] &&
+                  [downs[4]->characters isEqualToString:@"/"] && downs.lastObject->keyCode == sp_hid_to_mac[0x28],
+                  @"A chat line is Enter, its keys with Shift for capitals, and Enter.");
+    sp_test_check(sp_mod_flags == 0 && !sp_repeat_key, @"Chat leaves no key or modifier held.");
+    [sp_events removeAllObjects];
+    sp_chat_paste();
+    sp_test_check(sp_events.count >= 3 && ((SPEvent *)sp_events[1])->keyCode == sp_hid_to_mac[0x19] &&
+                  (((SPEvent *)sp_events[1])->modifierFlags & SPCommand) && sp_mod_flags == 0,
+                  @"Paste is Cmd+V to the game.");
+
     [defaults setDouble:152 forKey:sp_keyboard_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
     sp_test_check(space.bounds.size.width == 152 && layout.bounds.size.width == 152, @"The shared size setting scales every key.");
     [defaults removeObjectForKey:sp_keyboard_size_key];
-    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"space", @"menu", @"layout"]) {
+    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"space", @"menu", @"layout", @"chat"]) {
         [defaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_position", name]];
         [defaults setBool:NO forKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
     }

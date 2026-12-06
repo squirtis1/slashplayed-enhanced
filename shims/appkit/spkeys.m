@@ -11,6 +11,8 @@ static const CGFloat sp_keyboard_default_size = 44, sp_keyboard_min_size = 44, s
 - (instancetype)initWithName:(NSString *)name label:(NSString *)label usage:(unsigned)usage position:(CGPoint)position;
 - (instancetype)initWithName:(NSString *)name label:(NSString *)label tapping:(NSArray<NSNumber *> *)usages
                     position:(CGPoint)position;
+// A tap key that runs a block instead of pressing keys (Chat opens the on-screen keyboard's composer).
+- (instancetype)initWithName:(NSString *)name label:(NSString *)label action:(void (^)(void))action position:(CGPoint)position;
 - (void)layoutInRect:(CGRect)rect;
 - (void)cancelInput;
 - (void)syncWithEvent:(UIEvent *)event;
@@ -20,6 +22,7 @@ static const CGFloat sp_keyboard_default_size = 44, sp_keyboard_min_size = 44, s
     NSString *_name, *_enabledKey, *_positionKey;
     unsigned _usage;
     NSArray<NSNumber *> *_tap;  // a tap key's usages, pressed in order and released in reverse; nil for a held key
+    void (^_action)(void);     // a tap key's block, run on lift like _tap; nil otherwise
     UIView *_face;
     UILabel *_label;
     UITouch *_touch;
@@ -55,6 +58,11 @@ static const CGFloat sp_keyboard_default_size = 44, sp_keyboard_min_size = 44, s
     if (!(self = [self initWithName:name label:label usage:0 position:position])) return nil;
     _tap = [usages copy];
     self.accessibilityHint = @"Tap to press this key. Drag to save a new position.";
+    return self;
+}
+- (instancetype)initWithName:(NSString *)name label:(NSString *)label action:(void (^)(void))action position:(CGPoint)position {
+    if (!(self = [self initWithName:name label:label tapping:@[] position:position])) return nil;
+    _action = [action copy];
     return self;
 }
 - (NSString *)name { return _name; }
@@ -151,7 +159,7 @@ static const CGFloat sp_keyboard_default_size = 44, sp_keyboard_min_size = 44, s
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     if (_touch && [touches containsObject:_touch]) {
         [self touchesMoved:touches withEvent:event];
-        if (_tap && !_moving) [self sendTap];
+        if (_tap && !_moving) { [self sendTap]; if (_action) _action(); }
         [self releaseKey]; _touch = nil; [self endMove];
     }
 }

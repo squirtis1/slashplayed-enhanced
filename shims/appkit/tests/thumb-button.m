@@ -299,7 +299,7 @@ static void sp_test_pencil(SPInputView *view, SPThumbButton *thumb) {
             if ([child isKindOfClass:SPJoystick.class]) stick = (id)child;
         }
         // The tap keys start shown; keep them out of the way until sp_test_keyboard_taps tests them.
-        for (NSString *name in @[@"menu", @"layout"])
+        for (NSString *name in @[@"menu", @"layout", @"chat"])
             [NSUserDefaults.standardUserDefaults setBool:NO forKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
         [view setNeedsLayout]; [view layoutIfNeeded];
         @try { sp_test_run(view, thumb); sp_test_pencil(view, thumb); sp_test_keyboard(view, thumb); sp_test_keyboard_taps(view); }
