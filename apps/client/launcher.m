@@ -807,12 +807,12 @@ int main(int argc, char **argv) {
                     [NSHomeDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"Documents/_%@_", flavor]],
                     flavor, TARGET_OS_VISION, &addons);
     say(addons);
-    // Download the optional bag addon once, directly from its publisher. The cached ZIP also repairs
-    // missing files offline, and a failed download never prevents starting the game.
-    sp_bagnon_place([NSHomeDirectory() stringByAppendingPathComponent:@"Library/spaddons"],
-                    [NSHomeDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"Documents/_%@_", flavor]],
-                    flavor, sp_cdn_session(pump, 8, nil), &addons);
-    say(addons);
+    // Download the default addons once each, directly from their publishers (spaddons.m). The cached ZIPs
+    // also repair missing files offline, and a failed download never prevents starting the game.
+    NSString *defaultAddons = sp_default_addons_place([NSHomeDirectory() stringByAppendingPathComponent:@"Library/spaddons"],
+        [NSHomeDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"Documents/_%@_", flavor]],
+        flavor, sp_cdn_session(pump, 8, nil));
+    for (NSString *line in [defaultAddons componentsSeparatedByString:@"\n"]) say(line);
     launch_arguments(flavor, &argc, &argv);
     // Whether a newer build is out than the image's (sppatch.m), which also picks the image: the bundled one
     // or the one an update on the device made, maybe just now (its .build.info row is written once it has

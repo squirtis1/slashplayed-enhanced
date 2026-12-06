@@ -8,7 +8,8 @@ static NSString *const sp_thumb_enabled_key = @"sp_thumb_enabled";
 static NSString *const sp_thumb_position_key = @"sp_thumb_position";
 static NSString *const sp_thumb_size_key = @"sp_thumb_size";
 // Keep the default and limits in step with Settings > Touch (spsettings.swift).
-static const CGFloat sp_thumb_default_size = 76, sp_thumb_min_size = 44, sp_thumb_max_size = 152;
+// 44 is the slider's 58% (of 76, the original default), sized for a phone.
+static const CGFloat sp_thumb_default_size = 44, sp_thumb_min_size = 44, sp_thumb_max_size = 152;
 
 @interface SPThumbButton : UIControl
 - (void)layoutInRect:(CGRect)rect;
@@ -51,8 +52,8 @@ static const CGFloat sp_thumb_default_size = 76, sp_thumb_min_size = 44, sp_thum
     [super setHighlighted:highlighted];
     UIColor *gold = [UIColor colorWithRed:0.78 green:0.73 blue:0.59 alpha:1];
     self.backgroundColor = highlighted ? [gold colorWithAlphaComponent:0.95]
-                                      : [UIColor colorWithWhite:0.06 alpha:0.65];
-    self.layer.borderColor = [gold colorWithAlphaComponent:highlighted ? 1 : 0.7].CGColor;
+                                      : [UIColor colorWithWhite:0.06 alpha:0.16];  // faint at rest; solid when held
+    self.layer.borderColor = [gold colorWithAlphaComponent:highlighted ? 1 : 0.35].CGColor;
     _label.textColor = highlighted ? [UIColor colorWithWhite:0.06 alpha:1] : gold;
     self.accessibilityValue = highlighted ? @"Held" : @"Released";
 }

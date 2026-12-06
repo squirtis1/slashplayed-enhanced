@@ -40,20 +40,32 @@ private let thumbEnabledKey = "sp_thumb_enabled"
 private let thumbPositionKey = "sp_thumb_position"
 // spthumb.m uses the same point sizes; the slider presents them relative to the larger default.
 private let thumbSizeKey = "sp_thumb_size"
-private let thumbDefaultSize = 76.0
+private let thumbDefaultSize = 44.0  // the slider's 58%, sized for a phone
+// The slider's percentages stay relative to the original defaults, so a size reads the same as before.
+private let thumbPercentBase = 76.0
 private let thumbSizeRange = 44.0...152.0
 // spjoystick.m exposes only a virtual controller's left stick, with its own saved geometry.
 private let joystickEnabledKey = "sp_joystick_enabled"
 private let joystickPositionKey = "sp_joystick_position"
 private let joystickSizeKey = "sp_joystick_size"
-private let joystickDefaultSize = 156.0
+private let joystickDefaultSize = 108.0  // the slider's 69%
+private let joystickPercentBase = 156.0
 private let joystickSizeRange = 100.0...260.0
-// Optional keyboard overlays use the same literals and size limits as spkeys.m.
+// Optional keyboard overlays use the same literals and size limits as spkeys.m. Tap keys (Menu, Layout) and
+// Zoom start shown when their key was never written; the held keys start hidden.
 private let keyboardButtons = [(name: "ctrl", label: "Ctrl"), (name: "shift", label: "Shift"),
-                               (name: "alt", label: "Alt"), (name: "space", label: "Space")]
+                               (name: "alt", label: "Alt"), (name: "space", label: "Space"),
+                               (name: "menu", label: "Menu"), (name: "layout", label: "Layout"),
+                               (name: "zoom", label: "Zoom")]
+private let keyboardTapKeys: Set<String> = ["menu", "layout", "zoom"]
 private let keyboardSizeKey = "sp_keyboard_size"
-private let keyboardDefaultSize = 76.0
+private let keyboardDefaultSize = 44.0  // the slider's 58%
+private let keyboardPercentBase = 76.0
 private let keyboardSizeRange = 44.0...152.0
+// spevent.m multiplies a finger's mouselook drag by this; 2 (double the original speed) when unset.
+private let lookSpeedKey = "sp_look_speed"
+private let lookSpeedDefault = 2.0
+private let lookSpeedRange = 0.5...4.0
 
 private func setChordRightFinger(_ right: Bool) {
     if right { UserDefaults.standard.set(true, forKey: chordRightFingerKey) }
@@ -143,6 +155,7 @@ struct Snapshot {
     var joystickSize = joystickDefaultSize
     var keyboardEnabled: Set<String> = []
     var keyboardSize = keyboardDefaultSize
+    var lookSpeed = lookSpeedDefault
     var games: [Game] = []
     var version = "Unknown"
 }
@@ -186,9 +199,13 @@ final class Settings: ObservableObject {
         s.joystickEnabled = UserDefaults.standard.object(forKey: joystickEnabledKey) as? Bool ?? true
         let joystickSize = (UserDefaults.standard.object(forKey: joystickSizeKey) as? NSNumber)?.doubleValue ?? joystickDefaultSize
         s.joystickSize = joystickSize.isFinite ? min(joystickSizeRange.upperBound, max(joystickSizeRange.lowerBound, joystickSize)) : joystickDefaultSize
-        s.keyboardEnabled = Set(keyboardButtons.filter { UserDefaults.standard.bool(forKey: "sp_\($0.name)_enabled") }.map(\.name))
+        s.keyboardEnabled = Set(keyboardButtons.filter {
+            UserDefaults.standard.object(forKey: "sp_\($0.name)_enabled") as? Bool ?? keyboardTapKeys.contains($0.name)
+        }.map(\.name))
         let keyboardSize = (UserDefaults.standard.object(forKey: keyboardSizeKey) as? NSNumber)?.doubleValue ?? keyboardDefaultSize
         s.keyboardSize = keyboardSize.isFinite ? min(keyboardSizeRange.upperBound, max(keyboardSizeRange.lowerBound, keyboardSize)) : keyboardDefaultSize
+        let lookSpeed = (UserDefaults.standard.object(forKey: lookSpeedKey) as? NSNumber)?.doubleValue ?? lookSpeedDefault
+        s.lookSpeed = lookSpeed.isFinite ? min(lookSpeedRange.upperBound, max(lookSpeedRange.lowerBound, lookSpeed)) : lookSpeedDefault
         s.games = flavors.map { flavor in
             var updated: ObjCBool = false
             let version = sp_game_build(flavor, &updated)?["Version"]
@@ -641,7 +658,7 @@ struct SettingsView: View {
                 settings.reload()
             }))
             VStack(alignment: .leading) {
-                LabeledContent("Size", value: "\(Int((settings.now.joystickSize / joystickDefaultSize * 100).rounded()))%")
+                LabeledContent("Size", value: "\(Int((settings.now.joystickSize / joystickPercentBase * 100).rounded()))%")
                 Slider(value: Binding(get: { settings.now.joystickSize }, set: {
                     settings.now.joystickSize = $0
                     UserDefaults.standard.set($0, forKey: joystickSizeKey)
@@ -674,7 +691,7 @@ struct SettingsView: View {
         }
         Section {
             VStack(alignment: .leading) {
-                LabeledContent("Button Size", value: "\(Int((settings.now.keyboardSize / keyboardDefaultSize * 100).rounded()))%")
+                LabeledContent("Button Size", value: "\(Int((settings.now.keyboardSize / keyboardPercentBase * 100).rounded()))%")
                 Slider(value: Binding(get: { settings.now.keyboardSize }, set: {
                     settings.now.keyboardSize = $0
                     UserDefaults.standard.set($0, forKey: keyboardSizeKey)
@@ -690,7 +707,9 @@ struct SettingsView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Hold Ctrl, Shift, or Alt while using a finger, Apple Pencil, R, or another key. Drag a modifier square to move it.")
-                Text("Press anywhere in Space’s circle to jump. Hold still for two seconds while the ring fills; once it turns gold, Space releases and you can drag to reposition. Lift to lock it again. The invisible outer margin absorbs stray touches. Size and positions are saved on this device.")
+                Text("Space works like the modifiers: hold to press it, drag the square to move it.")
+                Text("Tap Menu to open the game menu (Esc). Tap Layout to open the touch-bar layout editor (/sptouch, Forever only). Dragging either one moves it without opening anything.")
+                Text("Swipe up on Zoom to zoom in, down to zoom out. To move Zoom, hold it still until it reads Move, then drag. Size and positions are saved on this device.")
             }
         }
     }
@@ -703,7 +722,7 @@ struct SettingsView: View {
                 settings.reload()
             }))
             VStack(alignment: .leading) {
-                LabeledContent("Size", value: "\(Int((settings.now.thumbSize / thumbDefaultSize * 100).rounded()))%")
+                LabeledContent("Size", value: "\(Int((settings.now.thumbSize / thumbPercentBase * 100).rounded()))%")
                 Slider(value: Binding(get: { settings.now.thumbSize }, set: {
                     settings.now.thumbSize = $0
                     UserDefaults.standard.set($0, forKey: thumbSizeKey)
@@ -718,6 +737,18 @@ struct SettingsView: View {
             .id("touch")
         } footer: {
             Text("Hold R while tapping or dragging with a finger or Apple Pencil to right-click. The right button stays held until that touch lifts, even if you release R first. Drag R to move it. Size and position are saved on this device.")
+        }
+        Section {
+            VStack(alignment: .leading) {
+                LabeledContent("Look Speed", value: String(format: "%g×", settings.now.lookSpeed))
+                Slider(value: Binding(get: { settings.now.lookSpeed }, set: {
+                    settings.now.lookSpeed = $0
+                    UserDefaults.standard.set($0, forKey: lookSpeedKey)
+                }), in: lookSpeedRange, step: 0.25)
+                .accessibilityLabel("Look Speed")
+            }
+        } footer: {
+            Text("How fast the camera turns when you drag a finger to look around. A mouse, trackpad, or Apple Pencil isn't affected.")
         }
     }
     #endif

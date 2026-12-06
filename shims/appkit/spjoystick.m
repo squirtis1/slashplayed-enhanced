@@ -3,7 +3,8 @@
 static NSString *const sp_joystick_enabled_key = @"sp_joystick_enabled";
 static NSString *const sp_joystick_position_key = @"sp_joystick_position";
 static NSString *const sp_joystick_size_key = @"sp_joystick_size";
-static const CGFloat sp_joystick_default_size = 156, sp_joystick_min_size = 100, sp_joystick_max_size = 260;
+// 108 is the slider's 69% (of 156, the original default), sized for a phone.
+static const CGFloat sp_joystick_default_size = 108, sp_joystick_min_size = 100, sp_joystick_max_size = 260;
 // About one centimeter on a full-size iPad. Fixed points keep the shield independent of stick size.
 static const CGFloat sp_joystick_touch_margin = 52;
 static const NSTimeInterval sp_joystick_move_hold = 2;
@@ -89,8 +90,8 @@ static const NSTimeInterval sp_joystick_move_hold = 2;
     [super setHighlighted:highlighted];
     UIColor *gold = [UIColor colorWithRed:0.78 green:0.73 blue:0.59 alpha:1];
     _grip.textColor = highlighted ? [UIColor colorWithWhite:0.06 alpha:1] : gold;
-    _grip.backgroundColor = highlighted ? gold : [UIColor colorWithWhite:0.1 alpha:0.95];
-    if (self.ring) self.layer.borderColor = [gold colorWithAlphaComponent:highlighted ? 1 : 0.45].CGColor;
+    _grip.backgroundColor = highlighted ? gold : [UIColor colorWithWhite:0.1 alpha:0.48];
+    if (self.ring) self.layer.borderColor = [gold colorWithAlphaComponent:highlighted ? 1 : 0.25].CGColor;
     self.accessibilityValue = highlighted ? @"Unlocked for dragging" : @"Hold for two seconds";
 }
 - (void)layoutSubviews {
@@ -100,7 +101,7 @@ static const NSTimeInterval sp_joystick_move_hold = 2;
     if (self.ring) {
         self.layer.cornerRadius = self.bounds.size.width / 2;
         self.layer.borderWidth = 2;
-        self.layer.borderColor = [UIColor colorWithRed:0.78 green:0.73 blue:0.59 alpha:self.highlighted ? 1 : 0.45].CGColor;
+        self.layer.borderColor = [UIColor colorWithRed:0.78 green:0.73 blue:0.59 alpha:self.highlighted ? 1 : 0.25].CGColor;
         _progress.path = [UIBezierPath bezierPathWithOvalInRect:CGRectInset(self.bounds, 3, 3)].CGPath;
     }
 }
@@ -179,8 +180,9 @@ static const NSTimeInterval sp_joystick_move_hold = 2;
     self.layer.zPosition = 1200;
     self.layer.borderWidth = 1.5;
     UIColor *gold = [UIColor colorWithRed:0.78 green:0.73 blue:0.59 alpha:1];
-    self.layer.borderColor = [gold colorWithAlphaComponent:0.6].CGColor;
-    self.backgroundColor = [UIColor colorWithWhite:0.06 alpha:0.45];
+    // Faint so the game shows through: half the original outline, a quarter of its fill.
+    self.layer.borderColor = [gold colorWithAlphaComponent:0.3].CGColor;
+    self.backgroundColor = [UIColor colorWithWhite:0.06 alpha:0.11];
     self.isAccessibilityElement = NO;  // keep the move handle independently discoverable
     self.accessibilityIdentifier = @"sp.left-joystick";
     _shield = [SPJoystickShield new];
@@ -191,7 +193,7 @@ static const NSTimeInterval sp_joystick_move_hold = 2;
     [self addSubview:_shield];
     _knob = [UIView new];
     _knob.userInteractionEnabled = NO;
-    _knob.backgroundColor = [gold colorWithAlphaComponent:0.65];
+    _knob.backgroundColor = [gold colorWithAlphaComponent:0.33];
     [self addSubview:_knob];
     _status = [UILabel new];
     _status.userInteractionEnabled = NO;

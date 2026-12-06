@@ -8,6 +8,13 @@ All notable changes to Slashplayed are documented here. The format is based on
 
 ### Added
 
+- Menu and Layout buttons: tap Menu to open the game menu, or Layout to open the touch-bar editor.
+- A Zoom button: swipe up on it to zoom the camera in, down to zoom out.
+- Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as
+  Bagnon does, and OneForAll for Forever.
+- A Look Speed setting for turning the camera with a finger, which now turns twice as fast.
+
+
 - Slashplayed Enhanced fork documentation, bringing the iPad interaction and UI improvements together
   with source-build instructions and clear credit to the original project.
 
@@ -52,6 +59,12 @@ All notable changes to Slashplayed are documented here. The format is based on
   Drag the square to reposition it; its position is saved on the device. The square is larger by default,
   and Settings > Controls > Right-click Button has a size slider, plus options to hide it or reset
   its position.
+
+### Changed
+
+- Space is now a square that works like Ctrl, Alt, and Shift: hold to press, drag to move.
+- The on-screen buttons, joystick, and R are more see-through, so the game shows behind them.
+- Smaller defaults for phones: the joystick at 69% and R and the keyboard buttons at 58%.
 
 ### Fixed
 

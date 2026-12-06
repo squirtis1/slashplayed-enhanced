@@ -1309,6 +1309,13 @@ local function initialize()
     controlsHeader:SetAttribute("_onstate-combat", COMBAT_SNIPPET)
     createPanel()
     createSettings()
+    -- The device's on-screen Layout key sends Ctrl+Shift+Alt+F12 (shims/appkit/spkeys.m): bound here,
+    -- at the override level so no keybinding of the player's is replaced, to the same toggle as /sptouch.
+    local layoutToggle = CreateFrame("Button", "SPTouchBarsLayoutToggle", UIParent)
+    layoutToggle:SetScript("OnClick", function() if initialized then setEditing(not editing) end end)
+    if SetOverrideBindingClick then
+        SetOverrideBindingClick(layoutToggle, true, "ALT-CTRL-SHIFT-F12", "SPTouchBarsLayoutToggle")
+    end
     initialized = true
     RegisterStateDriver(header, "combat", "[combat]1;0")
     RegisterStateDriver(utility, "combat", "[combat]1;0")

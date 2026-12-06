@@ -1,4 +1,4 @@
-// Included by thumb-button.m; real input queue, optional overlays, and the shared timed move handle.
+// Included by thumb-button.m; real input queue and the optional keyboard overlays.
 static SPKeyboardButton *sp_test_keyboard_button(SPInputView *view, NSString *name) {
     for (UIView *child in view.subviews)
         if ([child isKindOfClass:SPKeyboardButton.class] && [((SPKeyboardButton *)child).name isEqual:name]) return (id)child;
@@ -104,141 +104,94 @@ static void sp_test_keyboard(SPInputView *view, SPThumbButton *thumb) {
     sp_test_check(sp_mod_flags == 0, @"A disabled key's stale touch cannot restore its modifier.");
     [defaults setBool:YES forKey:@"sp_ctrl_enabled"];
     [defaults setDouble:152 forKey:sp_keyboard_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
-    sp_test_check(ctrl.bounds.size.width == 152 && space.bounds.size.width == 204, @"The shared size setting scales keys and the Space ring.");
+    sp_test_check(ctrl.bounds.size.width == 152 && space.bounds.size.width == 152, @"The shared size setting scales every key.");
     [defaults removeObjectForKey:sp_keyboard_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
 }
 
-static void sp_test_space_hold(SPInputView *view, void (^done)(NSString *)) {
-    SPKeyboardButton *space = sp_test_keyboard_button(view, @"space");
-    SPJoystickHandle *ring = nil;
-    for (UIView *child in space.subviews) if ([child isKindOfClass:SPJoystickHandle.class]) ring = (id)child;
-    CGPoint at = [view convertPoint:CGPointMake(space.bounds.size.width / 2, 10) fromView:space];
-    CGPoint center = space.center;
-    @try {
-        sp_test_check(ring && !ring.userInteractionEnabled && [view hitTest:at withEvent:nil] == space &&
-                      [view hitTest:space.center withEvent:nil] == space,
-                      @"The center and ring belong to one Space press target, with no separate move target.");
-    } @catch (NSException *e) { done(e.reason); return; }
-    [sp_events removeAllObjects];
-    SPTestTouch *hold = sp_test_touch(space, at); SPTestEvent *event = sp_test_event(@[hold]);
-    sp_test_send(hold, UITouchPhaseBegan, event);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        @try {
-            sp_test_check(!ring.highlighted && space.highlighted && CGPointEqualToPoint(space.center, center) && sp_events.count == 1 &&
-                          ((SPEvent *)sp_events.lastObject)->type == SPKeyDown,
-                          @"Holding anywhere in the circle presses Space immediately and stays locked for the first second.");
-            CAShapeLayer *progress = nil;
-            for (CALayer *layer in ring.layer.sublayers) if ([layer isKindOfClass:CAShapeLayer.class]) progress = (id)layer;
-            CGFloat visible = ((CAShapeLayer *)progress.presentationLayer).strokeEnd;
-            sp_test_check(visible > 0 && visible < 1, @"The circular ring shows hold progress around Space.");
-            hold.at = CGPointMake(at.x + 2, at.y);
-            sp_test_send(hold, UITouchPhaseMoved, event);
-        } @catch (NSException *e) { done(e.reason); return; }
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 13 * NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{
-            @try {
-                sp_test_check(ring.highlighted && CGPointEqualToPoint(space.center, center), @"Two seconds unlocks the Space ring without jumping.");
-                sp_test_check(!space.highlighted && !sp_repeat_key && sp_events.count == 2 &&
-                              ((SPEvent *)sp_events.lastObject)->type == SPKeyUp,
-                              @"Unlocking releases Space and stops repeat before the button can move.");
-                [sp_events removeAllObjects];
-                hold.at = CGPointMake(at.x - 180, at.y - 140);
-                sp_test_send(hold, UITouchPhaseMoved, event);
-                sp_test_send(hold, UITouchPhaseEnded, event);
-                sp_test_check(!ring.highlighted && !CGPointEqualToPoint(space.center, center) && sp_events.count == 0,
-                              @"The unlocked ring moves Space, relocks on lift, and sends no key or mouse input.");
-                CGPoint moved = space.center;
-                [view setNeedsLayout]; [view layoutIfNeeded];
-                sp_test_check(CGPointEqualToPoint(space.center, moved), @"Space restores its saved ring-dragged position.");
-                SPTestTouch *press = sp_test_touch(space, space.center);
-                SPTestEvent *pressEvent = sp_test_event(@[press]);
-                sp_test_send(press, UITouchPhaseBegan, pressEvent);
-                [NSUserDefaults.standardUserDefaults setBool:NO forKey:@"sp_space_enabled"];
-                [view setNeedsLayout]; [view layoutIfNeeded];
-                sp_test_check(space.hidden && !sp_repeat_key && ((SPEvent *)sp_events.lastObject)->type == SPKeyUp,
-                              @"Disabling Space releases its held key and cancels repeat.");
-                [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"sp_space_enabled"];
-                [view setNeedsLayout]; [view layoutIfNeeded];
-            } @catch (NSException *e) { done(e.reason); return; }
-            CGPoint newAt = [view convertPoint:CGPointMake(space.bounds.size.width / 2, 10) fromView:space];
-            SPTestTouch *cancelled = sp_test_touch(space, newAt);
-            sp_test_send(cancelled, UITouchPhaseBegan, sp_test_event(@[cancelled]));
-            [view sp_suspend_touch:nil];
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 23 * NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{
-                @try {
-                    sp_test_check(!ring.highlighted && !space.highlighted && !sp_repeat_key,
-                                  @"App switching releases Space and invalidates its pending unlock.");
-                    [view sp_resume_touch:nil];
-                    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"space"]) {
-                        [NSUserDefaults.standardUserDefaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
-                        [NSUserDefaults.standardUserDefaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_position", name]];
-                    }
-                    [view setNeedsLayout]; [view layoutIfNeeded];
-                } @catch (NSException *e) { done(e.reason); return; }
-                done(nil);
-            });
-        });
-    });
-}
-
-static void sp_test_space_ring(SPInputView *view, void (^done)(NSString *)) {
-    SPKeyboardButton *space = sp_test_keyboard_button(view, @"space");
+// Space as a plain square like the modifiers, and the tap keys: Menu (Esc) and Layout (Ctrl+Shift+Alt+F12).
+static void sp_test_keyboard_taps(SPInputView *view) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    [defaults setObject:@[@0.75, @0.55] forKey:@"sp_space_position"];
+    for (NSString *name in @[@"menu", @"layout", @"space"]) {
+        [defaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
+        [defaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_position", name]];
+    }
     [view setNeedsLayout]; [view layoutIfNeeded];
-    CGFloat r = space.bounds.size.width / 2, margin = sp_joystick_touch_margin;
-    @try {
-        for (int i = 0; i < 8; i++) {
-            CGFloat angle = i * M_PI / 4;
-            CGPoint edge = CGPointMake(space.center.x + cos(angle) * (r - 2), space.center.y + sin(angle) * (r - 2));
-            sp_test_check([view hitTest:edge withEvent:nil] == space, @"Every side of the visible Space circle is clickable.");
-            [sp_events removeAllObjects];
-            SPTestTouch *tap = sp_test_touch(space, edge); SPTestEvent *event = sp_test_event(@[tap]);
-            sp_test_send(tap, UITouchPhaseBegan, event); sp_test_send(tap, UITouchPhaseEnded, event);
-            sp_test_check(sp_events.count == 2 && ((SPEvent *)sp_events.firstObject)->type == SPKeyDown &&
-                          ((SPEvent *)sp_events.lastObject)->type == SPKeyUp,
-                          @"A quick edge tap sends only a normal Space press and release.");
-            CGPoint halo = CGPointMake(space.center.x + cos(angle) * (r + margin - 2),
-                                       space.center.y + sin(angle) * (r + margin - 2));
-            UIView *target = [view hitTest:halo withEvent:nil];
-            sp_test_check([target isKindOfClass:SPKeyboardShield.class], @"Space has the same touch margin on every side as the joystick.");
-            [sp_events removeAllObjects];
-            SPTestTouch *stray = sp_test_touch(target, halo); event = sp_test_event(@[stray]);
-            sp_test_send(stray, UITouchPhaseBegan, event); stray.at = space.center;
-            sp_test_send(stray, UITouchPhaseMoved, event); sp_test_send(stray, UITouchPhaseEnded, event);
-            sp_test_check(sp_events.count == 0, @"A margin contact stays inert after drifting into the Space circle.");
-        }
-        CGPoint halo = CGPointMake(space.center.x + r + margin / 2, space.center.y);
-        SPTestTouch *pointer = sp_test_touch(view, halo); pointer.testType = UITouchTypeIndirectPointer;
-        sp_test_check([view hitTest:halo withEvent:sp_test_event(@[pointer])] == view, @"Space's margin lets physical mouse clicks through.");
-        pointer.testType = UITouchTypePencil;
-        sp_test_check([view hitTest:halo withEvent:sp_test_event(@[pointer])] == view, @"Space's margin lets Pencil contacts through.");
-        sp_test_check([view hitTest:CGPointMake(space.center.x + r + margin + 2, space.center.y) withEvent:nil] == view,
-                      @"Beyond Space's margin, touches reach the game.");
-        SPThumbButton *thumb = nil;
-        for (UIView *child in view.subviews) if ([child isKindOfClass:SPThumbButton.class]) thumb = (id)child;
-        CGPoint saved = thumb.center; thumb.center = halo;
-        sp_test_check([view hitTest:halo withEvent:nil] == thumb, @"R remains usable above Space's touch margin.");
-        thumb.center = saved;
-        SPKeyboardButton *ctrl = sp_test_keyboard_button(view, @"ctrl"); saved = ctrl.center; ctrl.center = halo;
-        sp_test_check([view hitTest:halo withEvent:nil] == ctrl, @"Keyboard modifiers remain usable above Space's touch margin.");
-        ctrl.center = saved;
-    } @catch (NSException *e) { done(e.reason); return; }
+    SPKeyboardButton *menu = sp_test_keyboard_button(view, @"menu"), *layout = sp_test_keyboard_button(view, @"layout");
+    SPKeyboardButton *space = sp_test_keyboard_button(view, @"space");
+    sp_test_check(!menu.hidden && !layout.hidden && space.hidden, @"Tap keys start shown; held keys start hidden.");
+    sp_test_check(menu.bounds.size.width == 44, @"Keyboard keys default to the phone-sized 44 points.");
 
     [sp_events removeAllObjects];
-    CGPoint center = space.center;
-    SPTestTouch *early = sp_test_touch(space, center); SPTestEvent *event = sp_test_event(@[early]);
-    sp_test_send(early, UITouchPhaseBegan, event);
-    early.at = CGPointMake(center.x + 20, center.y);
-    sp_test_send(early, UITouchPhaseMoved, event);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 23 * NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{
-        @try {
-            SPJoystickHandle *ring = nil;
-            for (UIView *child in space.subviews) if ([child isKindOfClass:SPJoystickHandle.class]) ring = (id)child;
-            sp_test_check(!ring.highlighted && space.highlighted && CGPointEqualToPoint(space.center, center) && sp_events.count == 1,
-                          @"Moving early cancels the unlock without moving the button or releasing a held Space key.");
-            sp_test_send(early, UITouchPhaseEnded, event);
-            sp_test_check(!space.highlighted && !sp_repeat_key, @"The early-moving press still releases Space normally on lift.");
-        } @catch (NSException *e) { done(e.reason); return; }
-        sp_test_space_hold(view, done);
-    });
+    SPTestTouch *tap = sp_test_touch(menu, menu.center); SPTestEvent *event = sp_test_event(@[tap]);
+    sp_test_send(tap, UITouchPhaseBegan, event);
+    sp_test_check(menu.highlighted && sp_events.count == 0, @"A tap key lights up but sends nothing until lift.");
+    sp_test_send(tap, UITouchPhaseEnded, event);
+    sp_test_check(sp_events.count == 2 && ((SPEvent *)sp_events.firstObject)->type == SPKeyDown &&
+                  ((SPEvent *)sp_events.firstObject)->keyCode == sp_hid_to_mac[0x29] &&
+                  ((SPEvent *)sp_events.lastObject)->type == SPKeyUp && !menu.highlighted,
+                  @"Tapping Menu sends one Esc press and release.");
+
+    [sp_events removeAllObjects];
+    CGPoint initial = menu.center;
+    tap = sp_test_touch(menu, initial); event = sp_test_event(@[tap]);
+    sp_test_send(tap, UITouchPhaseBegan, event);
+    tap.at = CGPointMake(initial.x - 80, initial.y + 90);
+    sp_test_send(tap, UITouchPhaseMoved, event); sp_test_send(tap, UITouchPhaseEnded, event);
+    sp_test_check(sp_events.count == 0 && !CGPointEqualToPoint(menu.center, initial) &&
+                  [defaults arrayForKey:@"sp_menu_position"].count == 2,
+                  @"Dragging Menu moves and saves it without sending Esc.");
+
+    [sp_events removeAllObjects];
+    tap = sp_test_touch(layout, layout.center); event = sp_test_event(@[tap]);
+    sp_test_send(tap, UITouchPhaseBegan, event); sp_test_send(tap, UITouchPhaseEnded, event);
+    SPEvent *f12 = nil;
+    for (SPEvent *e in sp_events) if (e->type == SPKeyDown) f12 = e;
+    NSUInteger all = SPControl | SPShift | SPOption;
+    sp_test_check(f12 && f12->keyCode == sp_hid_to_mac[0x45] && (f12->modifierFlags & all) == all,
+                  @"Tapping Layout sends F12 with Ctrl, Shift, and Alt held.");
+    sp_test_check(sp_events.count == 8 && sp_mod_flags == 0, @"Layout releases F12 and every modifier it pressed.");
+
+    [defaults setBool:YES forKey:@"sp_space_enabled"]; [view setNeedsLayout]; [view layoutIfNeeded];
+    sp_test_check(space.bounds.size.width == menu.bounds.size.width, @"Space is the same square as the other keys.");
+    [sp_events removeAllObjects];
+    initial = space.center;
+    SPTestTouch *drag = sp_test_touch(space, initial); event = sp_test_event(@[drag]);
+    sp_test_send(drag, UITouchPhaseBegan, event);
+    sp_test_check(sp_events.count == 1 && ((SPEvent *)sp_events.lastObject)->type == SPKeyDown, @"Space presses at once.");
+    drag.at = CGPointMake(initial.x - 120, initial.y - 90);
+    sp_test_send(drag, UITouchPhaseMoved, event); sp_test_send(drag, UITouchPhaseEnded, event);
+    sp_test_check(!CGPointEqualToPoint(space.center, initial) && [defaults arrayForKey:@"sp_space_position"].count == 2 &&
+                  ((SPEvent *)sp_events.lastObject)->type == SPKeyUp && !sp_repeat_key,
+                  @"Space drags like the modifiers, saves its spot, and releases on lift.");
+
+    [defaults removeObjectForKey:@"sp_zoom_enabled"]; [view setNeedsLayout]; [view layoutIfNeeded];
+    SPKeyboardButton *zoom = sp_test_keyboard_button(view, @"zoom");
+    sp_test_check(!zoom.hidden, @"Zoom starts shown.");
+    [sp_events removeAllObjects];
+    initial = zoom.center;
+    SPTestTouch *swipe = sp_test_touch(zoom, initial); event = sp_test_event(@[swipe]);
+    sp_test_send(swipe, UITouchPhaseBegan, event);
+    sp_test_check(sp_events.count == 0, @"Touching Zoom sends nothing by itself.");
+    for (int step = 1; step <= 3; step++) { swipe.at = CGPointMake(initial.x, initial.y - 20 * step); sp_test_send(swipe, UITouchPhaseMoved, event); }
+    sp_test_send(swipe, UITouchPhaseEnded, event);
+    BOOL upward = sp_events.count >= 3;
+    for (SPEvent *e in sp_events) upward = upward && e->type == SPScrollWheel && e->scrollingDeltaY >= 0;
+    sp_test_check(upward && ((SPEvent *)sp_events.firstObject)->phase == 1 && ((SPEvent *)sp_events.lastObject)->phase == 8 &&
+                  CGPointEqualToPoint(zoom.center, initial),
+                  @"Swiping up on Zoom scrolls the wheel up (zoom in) in one gesture, and Zoom stays put.");
+    [sp_events removeAllObjects];
+    swipe = sp_test_touch(zoom, initial); event = sp_test_event(@[swipe]);
+    sp_test_send(swipe, UITouchPhaseBegan, event);
+    swipe.at = CGPointMake(initial.x, initial.y + 40); sp_test_send(swipe, UITouchPhaseMoved, event);
+    sp_test_send(swipe, UITouchPhaseEnded, event);
+    sp_test_check(sp_events.count >= 2 && ((SPEvent *)sp_events.firstObject)->scrollingDeltaY < 0, @"Swiping down on Zoom zooms out.");
+
+    [defaults setDouble:152 forKey:sp_keyboard_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
+    sp_test_check(space.bounds.size.width == 152 && layout.bounds.size.width == 152, @"The shared size setting scales every key.");
+    [defaults removeObjectForKey:sp_keyboard_size_key];
+    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"space", @"menu", @"layout", @"zoom"]) {
+        [defaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_position", name]];
+        [defaults setBool:NO forKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
+    }
+    [view setNeedsLayout]; [view layoutIfNeeded];
 }

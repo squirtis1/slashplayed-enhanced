@@ -2,8 +2,13 @@
 #include <CommonCrypto/CommonDigest.h>
 #include <zlib.h>
 
+// Ceilings, sized with headroom over the largest pinned package (RestedXP Guides: a 24 MB ZIP, 134 MB
+// unpacked, over 1,500 files; HealBot's largest file is 2.3 MB). The whole archive must match its pinned
+// digest before any of this is read, so they bound work and memory, not trust.
+static const NSUInteger sp_zip_max = 48 * 1024 * 1024, sp_unpacked_max = 192 * 1024 * 1024, sp_file_max = 8 * 1024 * 1024;
+
 static BOOL matches(NSData *data, NSString *sha) {
-    if (!data || data.length > 4 * 1024 * 1024) return NO;
+    if (!data || data.length > sp_zip_max) return NO;
     uint8_t digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
     NSMutableString *hex = [NSMutableString string];
@@ -51,7 +56,7 @@ static NSDictionary<NSString *, NSData *> *unpack(NSData *zip, NSArray<NSString 
         for (NSString *part in parts) if (!part.length || [part isEqual:@"."] || [part isEqual:@".."]) return nil;
         if (directory) continue;
         total += plain;
-        if (total > 16 * 1024 * 1024 || plain > 2 * 1024 * 1024 || files[file] ||
+        if (total > sp_unpacked_max || plain > sp_file_max || files[file] ||
             local > size || size - local < 30 || le(local, 4) != 0x04034b50) return nil;
         NSUInteger start = local + 30 + le(local + 26, 2) + le(local + 28, 2);
         if (start > size || packed > size - start) return nil;
@@ -79,22 +84,23 @@ static NSDictionary<NSString *, NSData *> *unpack(NSData *zip, NSArray<NSString 
     return files;
 }
 
-BOOL sp_addon_download(NSString *cache, NSString *game, NSURL *url, NSString *sha256,
-                       NSArray<NSString *> *names, SPFetch fetch, NSString **line) {
+// One package: `label` names it in the launcher's log.
+static BOOL install_package(NSString *label, NSString *cache, NSString *game, NSURL *url, NSString *sha256,
+                            NSArray<NSString *> *names, SPFetch fetch, NSString **line) {
     NSFileManager *fm = NSFileManager.defaultManager;
     NSString *problem = nil;
     NSData *zip = [NSData dataWithContentsOfFile:cache];
     BOOL downloaded = !matches(zip, sha256);
     if (downloaded) zip = fetch(url, NSMakeRange(0, 0), &problem);
     if (!matches(zip, sha256)) {
-        *line = [NSString stringWithFormat:@"addons: Bagnon unavailable (%@); will retry next launch", problem ?: @"package checksum mismatch"];
+        *line = [NSString stringWithFormat:@"addons: %@ unavailable (%@); will retry next launch", label, problem ?: @"package checksum mismatch"];
         return NO;
     }
     NSDictionary<NSString *, NSData *> *files = unpack(zip, names);
-    if (!files) { *line = @"addons: Bagnon package is invalid"; return NO; }
+    if (!files) { *line = [NSString stringWithFormat:@"addons: %@ package is invalid", label]; return NO; }
     if (downloaded) {
         [fm createDirectoryAtPath:cache.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
-        if (![zip writeToFile:cache atomically:YES]) { *line = @"addons: couldn't cache Bagnon"; return NO; }
+        if (![zip writeToFile:cache atomically:YES]) { *line = [NSString stringWithFormat:@"addons: couldn't cache %@", label]; return NO; }
     }
     NSString *root = [game.stringByResolvingSymlinksInPath stringByAppendingPathComponent:@"Interface/AddOns"];
     NSArray<NSString *> *ordered = [files.allKeys sortedArrayUsingSelector:@selector(compare:)];
@@ -105,7 +111,7 @@ BOOL sp_addon_download(NSString *cache, NSString *game, NSURL *url, NSString *sh
         for (NSString *part in [[@"Interface/AddOns" stringByAppendingPathComponent:file] componentsSeparatedByString:@"/"]) {
             path = [path stringByAppendingPathComponent:part];
             if ([[fm attributesOfItemAtPath:path error:nil][NSFileType] isEqual:NSFileTypeSymbolicLink]) {
-                *line = @"addons: Bagnon destination contains a symbolic link"; return NO;
+                *line = [NSString stringWithFormat:@"addons: %@ destination contains a symbolic link", label]; return NO;
             }
         }
     }
@@ -119,18 +125,58 @@ BOOL sp_addon_download(NSString *cache, NSString *game, NSURL *url, NSString *sh
         }
         written++;
     }
-    *line = [NSString stringWithFormat:@"addons: Bagnon %@, wrote %lu files", downloaded ? @"downloaded" : @"cached", (unsigned long)written];
+    *line = [NSString stringWithFormat:@"addons: %@ %@, wrote %lu files", label, downloaded ? @"downloaded" : @"cached", (unsigned long)written];
     return YES;
 }
 
-BOOL sp_bagnon_place(NSString *cache, NSString *game, NSString *flavor, SPFetch fetch, NSString **line) {
-    // CurseForge file 9546609, published by Jaliborc. Keep URL and SHA together when updating the pin.
-    // The package's TOCs explicitly support these five flavors, including Forever (16001).
-    if (![@[@"classic_era", @"anniversary", @"classic", @"retail", @"forever"] containsObject:flavor]) {
-        *line = @"addons: Bagnon has no package for this game"; return YES;
+BOOL sp_addon_download(NSString *cache, NSString *game, NSURL *url, NSString *sha256,
+                       NSArray<NSString *> *names, SPFetch fetch, NSString **line) {
+    return install_package(@"Bagnon", cache, game, url, sha256, names, fetch, line);
+}
+
+// The default addons, each pinned to one publisher file by URL and SHA-256 (keep the two together when
+// updating a pin), for the flavors its own TOCs list. Checked 2026-12-06: every TOC here lists Forever's
+// 16001; the five-flavor ones list Classic Era's 11509, Anniversary's 20506, MoP Classic's 50504, and
+// Retail's 120105 too.
+static NSArray<NSDictionary *> *sp_default_addons(void) {
+    NSArray *five = @[@"classic_era", @"anniversary", @"classic", @"retail", @"forever"];
+    return @[
+        // CurseForge file 9546609, published by Jaliborc.
+        @{@"label": @"Bagnon", @"file": @"Bagnon-12.1.9.zip",
+          @"url": @"https://edge.forgecdn.net/files/9546/609/Bagnon-12.1.9.zip",
+          @"sha256": @"18d274f99ff3ca02cb73947b5e36c13fea555fb5a65f2bfc443e064ac15c0847",
+          @"names": @[@"BagBrother", @"Bagnon", @"Bagnon_Bank", @"Bagnon_Config", @"Bagnon_GuildBank"], @"flavors": five},
+        // CurseForge file 9950251 (Auctionator 358).
+        @{@"label": @"Auctionator", @"file": @"Auctionator-358.zip",
+          @"url": @"https://edge.forgecdn.net/files/9950/251/Auctionator-358.zip",
+          @"sha256": @"32069dccc7d69e2398a1f601a7f45b90d20fee93b4fc16e2637757851e42853d",
+          @"names": @[@"Auctionator"], @"flavors": five},
+        // CurseForge file 9945198 (HealBot Continued 26.12.01).
+        @{@"label": @"HealBot", @"file": @"HealBot_26.12.01.zip",
+          @"url": @"https://edge.forgecdn.net/files/9945/198/HealBot_26.12.01.zip",
+          @"sha256": @"8f9ba23f6b503762bf0f20988ffb7e7b771f91343e62f196943ed22356e45f40",
+          @"names": @[@"HealBot", @"HealBot_ExtraSkins", @"HealBot_Tips"], @"flavors": five},
+        // RestedXP's own GitHub release (RestedXP/RXPGuides v4.11.42): the free addon and its free guides.
+        @{@"label": @"RestedXP Guides", @"file": @"RXPGuides-v4.11.42.zip",
+          @"url": @"https://github.com/RestedXP/RXPGuides/releases/download/v4.11.42/RXPGuides-v4.11.42.zip",
+          @"sha256": @"13a80aba7edcbaa7252477f4f9fc07f52bee8649b996bb8cf115cefb82c3376d",
+          @"names": @[@"RXPGuides"], @"flavors": five},
+        // CurseForge file 10080907 (OneForAll - Forever 6.10.0, by Smoergi): Forever only.
+        @{@"label": @"OneForAll", @"file": @"OneForAll-6.10.0.zip",
+          @"url": @"https://edge.forgecdn.net/files/10080/907/OneForAll-6.10.0.zip",
+          @"sha256": @"5d1af792cd9e16d8f606b4b7972c4e649f73ee40da40d333e779dd60c6ac464b",
+          @"names": @[@"OneForAll"], @"flavors": @[@"forever"]},
+    ];
+}
+
+NSString *sp_default_addons_place(NSString *cache, NSString *game, NSString *flavor, SPFetch fetch) {
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (NSDictionary *a in sp_default_addons()) {
+        if (![a[@"flavors"] containsObject:flavor]) continue;
+        NSString *line = nil;
+        install_package(a[@"label"], [cache stringByAppendingPathComponent:a[@"file"]], game,
+                        [NSURL URLWithString:a[@"url"]], a[@"sha256"], a[@"names"], fetch, &line);
+        if (line) [lines addObject:line];
     }
-    return sp_addon_download([cache stringByAppendingPathComponent:@"Bagnon-12.1.9.zip"], game,
-        [NSURL URLWithString:@"https://edge.forgecdn.net/files/9546/609/Bagnon-12.1.9.zip"],
-        @"18d274f99ff3ca02cb73947b5e36c13fea555fb5a65f2bfc443e064ac15c0847",
-        @[@"BagBrother", @"Bagnon", @"Bagnon_Bank", @"Bagnon_Config", @"Bagnon_GuildBank"], fetch, line);
+    return lines.count ? [lines componentsJoinedByString:@"\n"] : @"addons: no default addons for this game";
 }

@@ -74,7 +74,7 @@ static void sp_test_run(SPInputView *view, SPThumbButton *thumb) {
     [view setNeedsLayout]; [view layoutIfNeeded];
     [sp_events removeAllObjects];
     sp_test_check(!thumb.hidden, @"The thumb button is enabled by default.");
-    sp_test_check(thumb.bounds.size.width == 76 && thumb.bounds.size.height == 76, @"The default thumb target is larger.");
+    sp_test_check(thumb.bounds.size.width == 44 && thumb.bounds.size.height == 44, @"The default thumb target is phone-sized.");
     sp_test_check([view hitTest:thumb.center withEvent:nil] == thumb, @"The square owns its touch.");
     sp_test_check([view hitTest:CGPointMake(300, 200) withEvent:nil] == view, @"Other touches reach the game.");
 
@@ -210,7 +210,7 @@ static void sp_test_run(SPInputView *view, SPThumbButton *thumb) {
     [defaults setDouble:1000 forKey:sp_thumb_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
     sp_test_check(thumb.bounds.size.width == 152, @"Saved sizes above the range are clamped.");
     [defaults setObject:@"invalid" forKey:sp_thumb_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
-    sp_test_check(thumb.bounds.size.width == 76, @"Malformed saved sizes fall back to the default.");
+    sp_test_check(thumb.bounds.size.width == 44, @"Malformed saved sizes fall back to the default.");
     hold = sp_test_touch(thumb, thumb.center); heldEvent = sp_test_event(@[hold]);
     sp_test_send(hold, UITouchPhaseBegan, heldEvent); hold.testPhase = UITouchPhaseStationary;
     [defaults setDouble:100 forKey:sp_thumb_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
@@ -298,12 +298,13 @@ static void sp_test_pencil(SPInputView *view, SPThumbButton *thumb) {
             if ([child isKindOfClass:SPThumbButton.class]) thumb = (id)child;
             if ([child isKindOfClass:SPJoystick.class]) stick = (id)child;
         }
-        @try { sp_test_run(view, thumb); sp_test_pencil(view, thumb); sp_test_keyboard(view, thumb); }
+        // The tap keys start shown; keep them out of the way until sp_test_keyboard_taps tests them.
+        for (NSString *name in @[@"menu", @"layout", @"zoom"])
+            [NSUserDefaults.standardUserDefaults setBool:NO forKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
+        [view setNeedsLayout]; [view layoutIfNeeded];
+        @try { sp_test_run(view, thumb); sp_test_pencil(view, thumb); sp_test_keyboard(view, thumb); sp_test_keyboard_taps(view); }
         @catch (NSException *exception) { [self finish:exception.reason inView:view]; return; }
-        sp_test_space_ring(view, ^(NSString *error) {
-            if (error) { [self finish:error inView:view]; return; }
-            sp_test_joystick(view, thumb, stick, ^(NSString *error) { [self finish:error inView:view]; });
-        });
+        sp_test_joystick(view, thumb, stick, ^(NSString *error) { [self finish:error inView:view]; });
     });
 }
 - (void)finish:(NSString *)error inView:(SPInputView *)view {
@@ -320,7 +321,7 @@ static void sp_test_pencil(SPInputView *view, SPThumbButton *thumb) {
         label.autoresizingMask = UIViewAutoresizingFlexibleWidth; label.numberOfLines = 0;
         label.textAlignment = NSTextAlignmentCenter; label.textColor = UIColor.whiteColor;
         label.font = [UIFont systemFontOfSize:23 weight:UIFontWeightMedium];
-        label.text = [result stringByAppendingString:@"\n\nHold R + tap elsewhere to right-click.\nHold Ctrl, Shift, or Alt to modify input.\nHold the joystick arrow or anywhere in Space for 2 s, then drag.\nReal virtual controller; no game loaded."];
+        label.text = [result stringByAppendingString:@"\n\nHold R + tap elsewhere to right-click.\nHold Ctrl, Shift, or Alt to modify input.\nHold the joystick arrow for 2 s, then drag. Tap Menu or Layout.\nReal virtual controller; no game loaded."];
         label.userInteractionEnabled = NO; [view addSubview:label];
 }
 @end
