@@ -11,7 +11,7 @@ local handledQuests, questNPC = {}, nil
 local spells, tools = {}, {}
 local editing, selected, refreshPanel, editPage = false, nil, nil, 1
 local initialized, pendingInit = false, false
-local apply, defaultBarsContainer, openOutlinePicker, placeZoom
+local apply, defaultBarsContainer, openOutlinePicker, placeZoom, drawGrid
 local previewing, editSnapshot = false, nil
 local function isSelected(button)
     return editing and not previewing and selected and (selected == button or selected.kind == "utility" and button.kind == "utility")
@@ -144,6 +144,11 @@ local function loadSettings()
         config.enabled = config.enabled ~= false
         db.controls[key] = config
     end
+    -- Grid snap for spell circles while editing: on by default, cell size in UI units.
+    if type(db.grid) ~= "table" then db.grid = {} end
+    db.grid.enabled = db.grid.enabled ~= false
+    db.grid.x = math.floor(number(db.grid.x, 80, 20, 200) + 0.5)
+    db.grid.y = math.floor(number(db.grid.y, 80, 20, 200) + 0.5)
     -- The zoom slider: under the minimap until it's dragged somewhere (then x, y like the others).
     if type(db.zoom) ~= "table" then db.zoom = {} end
     db.zoom.enabled = db.zoom.enabled ~= false
@@ -442,8 +447,13 @@ local function makeEditable(button)
         if InCombatLockdown() or not editing or not IsMouseButtonDown("LeftButton") then stopMoving(self); return end
         local x, y = GetCursorPosition()
         local scale, config = UIParent:GetEffectiveScale(), configFor(self)
-        config.x = (x / scale + self.dragX) / UIParent:GetWidth()
-        config.y = (y / scale + self.dragY) / UIParent:GetHeight()
+        local cx, cy = x / scale + self.dragX, y / scale + self.dragY
+        -- Spell circles snap their centers to the grid's lines, counted from the screen's bottom left.
+        if self.kind == "spells" and db.grid.enabled then
+            cx = math.floor(cx / db.grid.x + 0.5) * db.grid.x
+            cy = math.floor(cy / db.grid.y + 0.5) * db.grid.y
+        end
+        config.x, config.y = cx / UIParent:GetWidth(), cy / UIParent:GetHeight()
         if self.kind == "utility" then layoutUtility() else position(self) end
     end)
     button:HookScript("OnMouseDown", function(self, mouse)
@@ -794,6 +804,7 @@ apply = function()
     updateDefaultBars()
     updateInteractIcon()
     if placeZoom then placeZoom() end
+    if drawGrid then drawGrid() end
     if refreshSettings then refreshSettings() end
 end
 local function control(parent, label, x, y, width, callback)
@@ -951,7 +962,7 @@ local function createPanel()
         button(parent, "Appearance" .. parent:GetName(), "Border & glow", 16, y, 140, function() navigate("appearance") end)
         button(parent, "Visibility" .. parent:GetName(), "Visibility", 164, y, 140, function() navigate("visibility") end)
     end
-    local spellsPage = page("Spells", 244)
+    local spellsPage = page("Spells", 292)
     label(spellsPage, "Editing layer", 16, -10)
     local pageButton = button(spellsPage, "Layer", "", 126, 0, 178, function() editPage = editPage % 5 + 1; apply() end)
     counter(spellsPage, "SpellCount", "Spell buttons", 44, function() return db.count end,
@@ -960,7 +971,17 @@ local function createPanel()
         function() return selected and selected.kind == "spells" and configFor(selected).size or nil end,
         function(value) if selected then configFor(selected).size = value end end)
     links(spellsPage, 164)
-    label(spellsPage, "Drop a spell, item, or macro onto a circle.\nDrag the highlighted circle to move it.", 16, -212)
+    button(spellsPage, "GridLink", "Grid snap", 16, 208, 288, function() navigate("grid") end)
+    label(spellsPage, "Drop a spell, item, or macro onto a circle.\nDrag the highlighted circle to move it.", 16, -260)
+    local gridPage = page("Grid", 284)
+    button(gridPage, "GridBack", "< Back to layout", 16, 0, 288, function() navigate("layout") end)
+    toggle(gridPage, "GridEnabled", "Snap to grid", 48, function() return db.grid.enabled end,
+        function(value) db.grid.enabled = value end)
+    range(gridPage, "GridX", "Column width (X)", 96, 20, 200, 2,
+        function() return db.grid.x end, function(value) db.grid.x = value end)
+    range(gridPage, "GridY", "Row height (Y)", 164, 20, 200, 2,
+        function() return db.grid.y end, function(value) db.grid.y = value end)
+    label(gridPage, "Dragged spell circles snap their centres to\nthe lines. Lines show only while editing.", 16, -236)
     local utilityPage = page("Utility", 324)
     counter(utilityPage, "UtilityCount", "Utility buttons", 0, function() return db.utilityCount end,
         function(value) db.utilityCount = value end, 0, function() return 12 end)
@@ -1056,7 +1077,8 @@ local function createPanel()
         previewButton:SetText(previewing and "Edit" or "Preview")
         previewButton.chosen = previewing; previewButton.paint(false)
         local active = pages[section == "layout" and (group == "spells" and "Spells" or group == "utility" and "Utility" or "Controls")
-            or section == "appearance" and "Appearance" or section == "visibility" and "Visibility" or "More"]
+            or section == "appearance" and "Appearance" or section == "visibility" and "Visibility"
+            or section == "grid" and "Grid" or "More"]
         for _, page in pairs(pages) do page:SetShown(page == active) end
         for key, tab in pairs(tabs) do tab.chosen = key == group; tab.paint(false) end
         for key, widget in pairs(controlButtons) do widget.chosen = selected and selected.index == key; widget.paint(false) end
@@ -1265,6 +1287,42 @@ placeZoom = function()
     else zoomBar:SetPoint("TOP", Minimap, "BOTTOM", 0, -48) end  -- below the minimap's coordinates and zone lines
     zoomBar:SetShown(config.enabled)
     zoomBar.mover:SetShown(editing and not previewing)
+end
+-- The grid spell circles snap to, drawn as faint lines over the game only while editing with it on.
+local gridFrame, gridLines = nil, {}
+drawGrid = function()
+    if not gridFrame then
+        gridFrame = CreateFrame("Frame", "SPTouchBarsGrid", UIParent)
+        gridFrame:SetAllPoints(UIParent)
+        gridFrame:SetFrameStrata("LOW")  -- under the circles and the inspector
+        gridFrame:EnableMouse(false)
+    end
+    local shown = editing and not previewing and db.grid.enabled
+    gridFrame:SetShown(shown)
+    local used = 0
+    if shown then
+        local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+        local function line(vertical, at)
+            used = used + 1
+            local texture = gridLines[used]
+            if not texture then
+                texture = gridFrame:CreateTexture(nil, "BACKGROUND")
+                texture:SetColorTexture(1, 1, 1, 0.14)
+                gridLines[used] = texture
+            end
+            texture:ClearAllPoints()
+            if vertical then
+                texture:SetSize(1, h); texture:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", at, 0)
+            else
+                texture:SetSize(w, 1); texture:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, at)
+            end
+            texture:Show()
+        end
+        for x = db.grid.x, w - 1, db.grid.x do line(true, x) end
+        for y = db.grid.y, h - 1, db.grid.y do line(false, y) end
+    end
+    for i = used + 1, #gridLines do gridLines[i]:Hide() end
+    gridFrame.lineCount = used
 end
 local function createZoom()
     if not (CameraZoomIn and CameraZoomOut and GetCameraZoom) then return end

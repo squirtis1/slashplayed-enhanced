@@ -182,6 +182,9 @@ Shrinking the configured count still removes the excess slots from the editor.
 outside the minimap, opens/closes WoW's world map, and can be dragged and resized in Edit layout like
 Interact and Target. Editing selects the button without opening the map.
 
+**Grid snap** (Spells tab > Grid snap): while editing, dragged spell circles snap their centres to faint
+vertical and horizontal guide lines. Set the column width and row height separately, or turn it off.
+
 A **zoom slider** sits under the minimap: slide right to zoom the camera in, left to zoom out (a touch
 can't turn the scroll wheel). It follows the camera when you zoom another way. In Edit layout, drag it to
 move it; the Controls tab turns it on or off and sets its length. Reset positions puts it back.

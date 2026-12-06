@@ -74,7 +74,7 @@ local function visual()
     function object:SetShown(value) self.shown = value end
     function object:Hide() self.shown = false end
     function object:Show() self.shown = true end
-    for _, name in ipairs({ "SetSize", "SetAllPoints", "SetTexCoord", "SetDrawLayer", "SetThickness", "SetStartPoint", "SetEndPoint", "SetShadowColor", "SetShadowOffset", "SetTextColor", "SetFontObject" }) do
+    for _, name in ipairs({ "SetSize", "SetAllPoints", "SetTexCoord", "SetDrawLayer", "SetThickness", "SetStartPoint", "SetEndPoint", "SetShadowColor", "SetShadowOffset", "SetTextColor", "SetFontObject", "ClearAllPoints" }) do
         object[name] = function() end
     end
     function object:SetPoint(...) self.anchor = {...} end
@@ -443,9 +443,29 @@ click(control("+"))
 check(SPTouchBarsSpell7.shown, "add a spell button")
 mouse, cx, cy = true, SPTouchBarsSpell1.x, SPTouchBarsSpell1.y
 invoke(SPTouchBarsSpell1, "OnMouseDown", "LeftButton")
-cx, cy = 900, 400; tick()
+cx, cy = 880, 400; tick()
 mouse = false; invoke(SPTouchBarsSpell1, "OnMouseUp", "LeftButton")
-check(math.abs(SPTouchBarsDB.spells[1].x - 900 / 1366) < 0.001, "individual position saved")
+check(math.abs(SPTouchBarsDB.spells[1].x - 880 / 1366) < 0.001, "individual position saved")
+-- Grid snap, on by default at 80: dragged circles land their centres on the lines, which show while editing.
+check(SPTouchBarsGrid.shown and SPTouchBarsGrid.lineCount == math.floor(1365 / 80) + math.floor(767 / 80),
+      "editing draws the snap grid's vertical and horizontal lines")
+local function dragSpell(x, y)
+    mouse, cx, cy = true, SPTouchBarsSpell1.x, SPTouchBarsSpell1.y
+    invoke(SPTouchBarsSpell1, "OnMouseDown", "LeftButton")
+    cx, cy = x, y; tick()
+    mouse = false; invoke(SPTouchBarsSpell1, "OnMouseUp", "LeftButton")
+end
+dragSpell(905, 433)
+check(SPTouchBarsSpell1.x == 880 and SPTouchBarsSpell1.y == 400, "a dragged spell circle snaps to the nearest grid crossing")
+SPTouchBarsEditorGridX:SetValue(100)
+dragSpell(905, 433)
+check(SPTouchBarsDB.grid.x == 100 and SPTouchBarsSpell1.x == 900 and SPTouchBarsSpell1.y == 400,
+      "column width and row height are separate")
+click(SPTouchBarsEditorGridEnabled)
+check(not SPTouchBarsDB.grid.enabled and not SPTouchBarsGrid.shown, "the grid turns off, and its lines go")
+dragSpell(905, 433)
+check(SPTouchBarsSpell1.x == 905 and SPTouchBarsSpell1.y == 433, "with the grid off, circles go exactly where dragged")
+click(SPTouchBarsEditorGridEnabled); SPTouchBarsEditorGridX:SetValue(80); dragSpell(880, 400)
 click(SPTouchBarsEditorSpells:IsShown() and SPTouchBarsEditorSelectedSizeIncrease or SPTouchBarsEditorUtility:IsShown() and SPTouchBarsEditorUtilitySizeIncrease or SPTouchBarsEditorControlSizeIncrease)
 check(SPTouchBarsSpell1.w == 104 and SPTouchBarsSpell2.w == 68, "only selected button resized")
 check(SPTouchBarsSpell1.active.shown and not SPTouchBarsSpell2.active.shown, "selection highlights only selected spell")
