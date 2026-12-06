@@ -10,6 +10,8 @@ All notable changes to Slashplayed are documented here. The format is based on
 
 - Menu and Layout buttons: tap Menu to open the game menu, or Layout to open the touch-bar editor.
 - A Zoom button: swipe up on it to zoom the camera in, down to zoom out.
+- Copy and paste in the game's text boxes: Cmd+V pastes from the device's clipboard (an addon's
+  import code, a macro), and Cmd+C copies to it.
 - Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as
   Bagnon does, and OneForAll for Forever.
 - A Look Speed setting for turning the camera with a finger, which now turns twice as fast.
