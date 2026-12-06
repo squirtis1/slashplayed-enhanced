@@ -951,7 +951,7 @@ check(not SPTouchBarsUtility1.shown and SPTouchBarsDB.controls.map.x == mapX and
 click(control("Edit layout"))
 click(SPTouchBarsTabspells)
 check(SPTouchBarsEditorSpells:IsShown() and not SPTouchBarsEditorUtility:IsShown()
-      and SPTouchBarsEditor.w == 320 and SPTouchBarsEditor.h == 420, "compact spell inspector replaces the tall editor")
+      and SPTouchBarsEditor.w == 320 and SPTouchBarsEditor.h == 468, "compact spell inspector (with its Grid snap row) replaces the tall editor")
 check(SPTouchBarsEditorDone.fontString and SPTouchBarsEditorDone.template == "BackdropTemplate",
       "editor uses native font strings and matte frames instead of red panel buttons")
 local beforeSpellSize, beforeUtilitySize = SPTouchBarsDB.spells[1].size, SPTouchBarsDB.utilityLayout.size
