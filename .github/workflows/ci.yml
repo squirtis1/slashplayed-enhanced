@@ -332,6 +332,10 @@ jobs:
       - name: Fetch zsign's source
         run: scripts/build-zsign.sh source
 
+      # The window's title face, which package.sh puts beside it unchanged.
+      - name: Fetch the window's font
+        run: scripts/fetch-font.sh
+
       - name: Test slashplayed-companion
         working-directory: apps/companion-rs
         run: cargo test --locked
