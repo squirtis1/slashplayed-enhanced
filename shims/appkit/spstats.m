@@ -233,10 +233,10 @@ static void sp_overlay_tick(void) {
         cpu < 0 ? @"?" : [NSString stringWithFormat:@"%d%%", cpu],
         vm.phys_footprint / 1073741824.0, os_proc_available_memory() / 1073741824.0, sp_stats_thermal()];
     [sp_overlay_label sizeToFit];
-    // Top center, under the Menu and Layout keys' default spot, inside the safe area.
+    // Top left, inside the safe area (clear of a phone's camera cutout and rounded corners).
     UIEdgeInsets safe = host.safeAreaInsets;
     CGSize size = CGSizeMake(sp_overlay_label.bounds.size.width, sp_overlay_label.bounds.size.height + 4);
-    sp_overlay_label.frame = CGRectMake(round((host.bounds.size.width - size.width) / 2), safe.top + 62, size.width, size.height);
+    sp_overlay_label.frame = CGRectMake(safe.left + 8, safe.top + 8, size.width, size.height);
 }
 #endif
 

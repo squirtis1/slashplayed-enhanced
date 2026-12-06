@@ -636,7 +636,7 @@ struct SettingsView: View {
                 UserDefaults.standard.set($0, forKey: perfOverlayKey)
             }))
         } footer: {
-            Text("Shows frame rate, GPU and CPU use, memory, and heat at the top of the game, updated every second. Heat is iOS’s thermal state (nominal, fair, serious, critical): iOS doesn’t give apps a temperature.")
+            Text("Shows frame rate, GPU and CPU use, memory, and heat in the top-left corner of the game, updated every second. Heat is iOS’s thermal state (nominal, fair, serious, critical): iOS doesn’t give apps a temperature.")
         }
         #endif
         Section {
