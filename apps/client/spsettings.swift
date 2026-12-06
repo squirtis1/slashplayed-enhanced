@@ -66,6 +66,8 @@ private let keyboardSizeRange = 44.0...152.0
 private let lookSpeedKey = "sp_look_speed"
 private let lookSpeedDefault = 2.0
 private let lookSpeedRange = 0.5...4.0
+// spstats.m's one-line performance overlay at the top of the game; on when unset.
+private let perfOverlayKey = "sp_perf_overlay"
 
 private func setChordRightFinger(_ right: Bool) {
     if right { UserDefaults.standard.set(true, forKey: chordRightFingerKey) }
@@ -156,6 +158,7 @@ struct Snapshot {
     var keyboardEnabled: Set<String> = []
     var keyboardSize = keyboardDefaultSize
     var lookSpeed = lookSpeedDefault
+    var perfOverlay = true
     var games: [Game] = []
     var version = "Unknown"
 }
@@ -206,6 +209,7 @@ final class Settings: ObservableObject {
         s.keyboardSize = keyboardSize.isFinite ? min(keyboardSizeRange.upperBound, max(keyboardSizeRange.lowerBound, keyboardSize)) : keyboardDefaultSize
         let lookSpeed = (UserDefaults.standard.object(forKey: lookSpeedKey) as? NSNumber)?.doubleValue ?? lookSpeedDefault
         s.lookSpeed = lookSpeed.isFinite ? min(lookSpeedRange.upperBound, max(lookSpeedRange.lowerBound, lookSpeed)) : lookSpeedDefault
+        s.perfOverlay = UserDefaults.standard.object(forKey: perfOverlayKey) as? Bool ?? true
         s.games = flavors.map { flavor in
             var updated: ObjCBool = false
             let version = sp_game_build(flavor, &updated)?["Version"]
@@ -624,7 +628,17 @@ struct SettingsView: View {
         return choices.sorted { $0.pixels.width < $1.pixels.width }
     }
 
-    private var display: some View {
+    @ViewBuilder private var display: some View {
+        #if !os(visionOS)
+        Section {
+            Toggle("Performance Overlay", isOn: Binding(get: { settings.now.perfOverlay }, set: {
+                settings.now.perfOverlay = $0
+                UserDefaults.standard.set($0, forKey: perfOverlayKey)
+            }))
+        } footer: {
+            Text("Shows frame rate, GPU and CPU use, memory, and heat at the top of the game, updated every second. Heat is iOS’s thermal state (nominal, fair, serious, critical): iOS doesn’t give apps a temperature.")
+        }
+        #endif
         Section {
             ForEach(displayChoices) { choice in
                 VStack(alignment: .leading, spacing: 4) {

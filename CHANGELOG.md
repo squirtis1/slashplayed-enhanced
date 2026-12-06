@@ -13,6 +13,8 @@ All notable changes to Slashplayed are documented here. The format is based on
 - Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as
   Bagnon does, and OneForAll for Forever.
 - A Look Speed setting for turning the camera with a finger, which now turns twice as fast.
+- A performance overlay at the top of the game: frame rate, GPU and CPU use, memory, and heat
+  (iOS's thermal state), updated every second. Turn it off in Settings > Display.
 
 
 - Slashplayed Enhanced fork documentation, bringing the iPad interaction and UI improvements together

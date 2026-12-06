@@ -9,6 +9,7 @@
 // each committed command buffer spent on the GPU, summed over the 30 s; overlaps count twice).
 #import <Metal/Metal.h>
 #include <mach/mach.h>
+#include <os/lock.h>
 #include <stdatomic.h>
 #include <time.h>
 
@@ -23,10 +24,28 @@ static void sp_stats_say(const char *s) {
 
 static _Atomic uint64_t sp_stats_frames, sp_stats_slow, sp_stats_worst_ns, sp_stats_last_ns;
 
+// The on-screen overlay's own counts, read and reset each second, apart from the 30 s log line's.
+// Its GPU time is the union of the command buffers' GPU intervals: they overlap, and summing them
+// (as the log line does) can read over 100%. Completion handlers run on one Metal thread, roughly in
+// order, so trimming each interval to start after the last one ended is close to the union.
+static _Atomic uint64_t sp_overlay_frames;
+static uint64_t sp_overlay_gpu_union_ns;  // the handler thread's; read with the lock below
+static CFTimeInterval sp_overlay_gpu_last_end;
+static os_unfair_lock sp_overlay_lock = OS_UNFAIR_LOCK_INIT;
+static void sp_overlay_gpu(CFTimeInterval start, CFTimeInterval end) {
+    if (!(end > start) || end - start > 10) return;
+    os_unfair_lock_lock(&sp_overlay_lock);
+    if (start < sp_overlay_gpu_last_end) start = sp_overlay_gpu_last_end;
+    if (end > start) sp_overlay_gpu_union_ns += (uint64_t)((end - start) * 1e9);
+    if (end > sp_overlay_gpu_last_end) sp_overlay_gpu_last_end = end;
+    os_unfair_lock_unlock(&sp_overlay_lock);
+}
+
 static void sp_stats_frame(void) {
     uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     uint64_t last = atomic_exchange(&sp_stats_last_ns, now);
     sp_stats_frames++;
+    sp_overlay_frames++;
     if (!last) return;
     uint64_t gap = now - last;
     if (gap > 50000000) sp_stats_slow++;
@@ -41,6 +60,7 @@ static void sp_stats_commit(id<MTLCommandBuffer> cb, SEL _cmd) {
     [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
         CFTimeInterval t = done.GPUEndTime - done.GPUStartTime;
         if (t > 0 && t < 10) sp_stats_gpu_ns += (uint64_t)(t * 1e9);
+        sp_overlay_gpu(done.GPUStartTime, done.GPUEndTime);
         sp_stats_cbs++;
     }];
     sp_stats_commit_orig(cb, _cmd);
@@ -145,6 +165,81 @@ static void *sp_stats_watch(void *unused) {
     return NULL;
 }
 
+// ---- the performance overlay (iPhone and iPad): one line at the top of the game, once a second.
+// Settings > Display > Performance Overlay (NSUserDefaults "sp_perf_overlay", on when unset). iOS gives
+// apps no temperature, only the thermal state, so that's what it shows; and no GPU utilization, so GPU
+// is the share of the second the GPU spent on the app's command buffers, with its time per frame.
+
+// The process's CPU use as a share of all cores (the scheduler's decaying per-thread usage).
+static int sp_overlay_cpu(void) {
+    thread_act_array_t threads;
+    mach_msg_type_number_t n;
+    if (task_threads(mach_task_self(), &threads, &n) != KERN_SUCCESS) return -1;
+    long total = 0;
+    for (mach_msg_type_number_t i = 0; i < n; i++) {
+        thread_basic_info_data_t info;
+        mach_msg_type_number_t count = THREAD_BASIC_INFO_COUNT;
+        if (thread_info(threads[i], THREAD_BASIC_INFO, (thread_info_t)&info, &count) == KERN_SUCCESS &&
+            !(info.flags & TH_FLAGS_IDLE))
+            total += info.cpu_usage;
+        mach_port_deallocate(mach_task_self(), threads[i]);
+    }
+    vm_deallocate(mach_task_self(), (vm_address_t)threads, n * sizeof *threads);
+    long cores = MAX(1, NSProcessInfo.processInfo.activeProcessorCount);
+    return (int)(total * 100 / TH_USAGE_SCALE / cores);
+}
+
+#if !TARGET_OS_VISION
+static UILabel *sp_overlay_label;
+static uint64_t sp_overlay_last_ns;
+
+static void sp_overlay_tick(void) {
+    uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    double secs = sp_overlay_last_ns ? (now - sp_overlay_last_ns) / 1e9 : 1;
+    sp_overlay_last_ns = now;
+    uint64_t frames = atomic_exchange(&sp_overlay_frames, 0);
+    os_unfair_lock_lock(&sp_overlay_lock);
+    uint64_t gpu = sp_overlay_gpu_union_ns;
+    sp_overlay_gpu_union_ns = 0;
+    os_unfair_lock_unlock(&sp_overlay_lock);
+
+    id saved = [NSUserDefaults.standardUserDefaults objectForKey:@"sp_perf_overlay"];
+    BOOL on = [saved isKindOfClass:NSNumber.class] ? [saved boolValue] : YES;
+    UIView *host = sp_window.rootViewController.view;
+    if (!on || !host || !frames) { sp_overlay_label.hidden = YES; return; }  // no frames: not in a game yet
+    if (!sp_overlay_label) {
+        sp_overlay_label = [UILabel new];
+        sp_overlay_label.userInteractionEnabled = NO;
+        sp_overlay_label.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightSemibold];
+        sp_overlay_label.textColor = [UIColor colorWithRed:0.78 green:0.73 blue:0.59 alpha:1];
+        sp_overlay_label.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
+        sp_overlay_label.textAlignment = NSTextAlignmentCenter;
+        sp_overlay_label.layer.cornerRadius = 5;
+        sp_overlay_label.clipsToBounds = YES;
+        sp_overlay_label.layer.zPosition = 1300;
+        sp_overlay_label.isAccessibilityElement = NO;
+    }
+    if (sp_overlay_label.superview != host) [host addSubview:sp_overlay_label];
+    [host bringSubviewToFront:sp_overlay_label];
+    sp_overlay_label.hidden = NO;
+
+    task_vm_info_data_t vm;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &count) != KERN_SUCCESS) memset(&vm, 0, sizeof vm);
+    double fps = frames / secs;
+    int cpu = sp_overlay_cpu();
+    sp_overlay_label.text = [NSString stringWithFormat:@" %.0f fps · GPU %.0f%% %.1f ms · CPU %@ · mem %.1f GB (%.1f free) · heat %s ",
+        fps, MIN(100.0, gpu / (secs * 1e7)), frames ? gpu / 1e6 / frames : 0.0,
+        cpu < 0 ? @"?" : [NSString stringWithFormat:@"%d%%", cpu],
+        vm.phys_footprint / 1073741824.0, os_proc_available_memory() / 1073741824.0, sp_stats_thermal()];
+    [sp_overlay_label sizeToFit];
+    // Top center, under the Menu and Layout keys' default spot, inside the safe area.
+    UIEdgeInsets safe = host.safeAreaInsets;
+    CGSize size = CGSizeMake(sp_overlay_label.bounds.size.width, sp_overlay_label.bounds.size.height + 4);
+    sp_overlay_label.frame = CGRectMake(round((host.bounds.size.width - size.width) / 2), safe.top + 62, size.width, size.height);
+}
+#endif
+
 static void sp_stats_start(void) {
     static BOOL started;
     if (started) return;
@@ -152,6 +247,11 @@ static void sp_stats_start(void) {
     pthread_t t;
     pthread_create(&t, NULL, sp_stats_watch, NULL);
     pthread_detach(t);
+#if !TARGET_OS_VISION
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) { sp_overlay_tick(); }];
+    });
+#endif
     NSSet *thermal = [NSSet setWithObjects:NSProcessInfoThermalStateDidChangeNotification,
                                            NSProcessInfoPowerStateDidChangeNotification, nil];
     NSDictionary<NSNotificationName, NSString *> *events = @{
