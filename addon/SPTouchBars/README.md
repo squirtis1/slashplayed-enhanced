@@ -42,7 +42,7 @@ addon and reloading restores WoW's normal bars.
   runs from 1 to 12. Size depends on WoW's UI scale.
 - Selecting a utility icon highlights the whole grid. **Utility buttons**, **Rows**, **Icon size**,
   and **Spacing** configure the grid; dragging any utility icon moves the group. Utility count can
-  be 0 to 12. Spacing adjusts both axes from 0 to 48 UI units. Shrinking the count keeps assignments.
+  be 0 to 30 (set **Rows** to 3 for a 10 by 3 block). Spacing adjusts both axes from 0 to 48 UI units. Shrinking the count keeps assignments.
   Crowded grids reduce displayed spacing to fit useful touch targets on screen.
 - **Layer: Set 1** cycles through Set 1, Shift, Alt, Ctrl, and Set 2 for assignment without holding
   keyboard keys. Utility assignments stay on their own shared layer.
@@ -182,7 +182,7 @@ Shrinking the configured count still removes the excess slots from the editor.
 outside the minimap, opens/closes WoW's world map, and can be dragged and resized in Edit layout like
 Interact and Target. Editing selects the button without opening the map.
 
-**Grid snap** (Spells tab > Grid snap): while editing, dragged spell circles snap their centres to faint
+**Grid snap** (Spells tab > Grid snap): while editing, dragged spell circles, Interact, and Target snap their centres to faint
 vertical and horizontal guide lines. Set the column width and row height separately, or turn it off.
 
 A **zoom slider** sits under the minimap: slide right to zoom the camera in, left to zoom out (a touch

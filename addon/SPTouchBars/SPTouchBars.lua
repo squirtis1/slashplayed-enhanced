@@ -1,7 +1,9 @@
 -- Assignments belong to this addon, never to WoW's action slots. Secure snippets select
 -- preloaded spell, item, or named-macro attributes when modifiers or sets change in combat.
 local ADDON = ...
-local MAX_BUTTONS, UTILITY_FIRST = 12, 61
+-- Utility keys run on from the sixth bank's first slot (61) past the five spell banks (1-60), so
+-- up to 30 icons take keys 61-90 without touching any spell layer's assignments.
+local MAX_BUTTONS, UTILITY_FIRST, MAX_UTILITY = 12, 61, 30
 local MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local db, header, utility, utilityGroup, panel, switch, controlsHeader
 local extras, refreshSettings = {}, nil
@@ -61,7 +63,7 @@ local function loadSettings()
     if type(SPTouchBarsDB) ~= "table" then SPTouchBarsDB = defaults() end
     db = SPTouchBarsDB
     db.count = math.floor(number(db.count, 6, 1, MAX_BUTTONS))
-    db.utilityCount = math.floor(number(db.utilityCount, 8, 0, MAX_BUTTONS))
+    db.utilityCount = math.floor(number(db.utilityCount, 8, 0, MAX_UTILITY))
     db.bank = db.bank == 5 and 5 or 1
     -- Migrate the old all-or-nothing switch without changing anyone's enabled layers.
     if type(db.layers) ~= "table" then
@@ -102,7 +104,7 @@ local function loadSettings()
     if type(db.bindings) ~= "table" then db.bindings = {} end
     db.version = 5
     for key, entry in pairs(db.bindings) do
-        if type(key) ~= "number" or key < 1 or key > 72 or key % 1 ~= 0 or type(entry) ~= "table"
+        if type(key) ~= "number" or key < 1 or key > UTILITY_FIRST - 1 + MAX_UTILITY or key % 1 ~= 0 or type(entry) ~= "table"
             or not ((entry.kind == "spell" or entry.kind == "item") and type(entry.value) == "number"
                     and entry.value > 0 and entry.value % 1 == 0
                 or entry.kind == "macro" and type(entry.value) == "string" and #entry.value > 0) then
@@ -124,7 +126,7 @@ local function loadSettings()
     end
     -- Collapse the old individually positioned utility icons into a shared grid, preserving its center.
     if type(db.utilityLayout) ~= "table" then
-        local x, y, count = 0, 0, math.max(db.utilityCount, 1)
+        local x, y, count = 0, 0, clamp(db.utilityCount, 1, MAX_BUTTONS)
         for i = 1, count do x = x + db.utility[i].x; y = y + db.utility[i].y end
         db.utilityLayout = { x = x / count, y = y / count, size = db.utility[1].size, rows = 1 }
     end
@@ -132,7 +134,7 @@ local function loadSettings()
     layout.x = number(layout.x, 0.5, 0, 1)
     layout.y = number(layout.y, 44 / UIParent:GetHeight(), 0, 1)
     layout.size = number(layout.size, 52, 44, 140)
-    layout.rows = math.floor(number(layout.rows, 1, 1, MAX_BUTTONS))
+    layout.rows = math.floor(number(layout.rows, 1, 1, MAX_UTILITY))
     layout.spacing = number(layout.spacing, 10, 0, 48)
     if type(db.controls) ~= "table" then db.controls = {} end
     for _, key in ipairs({ "interact", "target", "switch", "map" }) do
@@ -272,7 +274,8 @@ local function receive(button)
 end
 
 local function preload(button)
-    for page = 1, 6 do
+    -- The utility header only ever shows the sixth bank; its icons past 12 would read spell keys elsewhere.
+    for page = button.kind == "utility" and 6 or 1, 6 do
         local entry = db.bindings[(page - 1) * MAX_BUTTONS + button.index]
         button:SetAttribute("binding-type-" .. page, entry and entry.kind)
         for _, kind in ipairs({ "spell", "item", "macro" }) do
@@ -448,8 +451,10 @@ local function makeEditable(button)
         local x, y = GetCursorPosition()
         local scale, config = UIParent:GetEffectiveScale(), configFor(self)
         local cx, cy = x / scale + self.dragX, y / scale + self.dragY
-        -- Spell circles snap their centers to the grid's lines, counted from the screen's bottom left.
-        if self.kind == "spells" and db.grid.enabled then
+        -- Spell circles, Interact, and Target snap their centers to the grid's lines, counted from the
+        -- screen's bottom left, so the whole right-hand cluster lines up.
+        local snaps = self.kind == "spells" or self.kind == "controls" and (self.index == "interact" or self.index == "target")
+        if snaps and db.grid.enabled then
             cx = math.floor(cx / db.grid.x + 0.5) * db.grid.x
             cy = math.floor(cy / db.grid.y + 0.5) * db.grid.y
         end
@@ -735,7 +740,7 @@ local PAGE_SNIPPET = [[
     if page == 0 then page = self:GetAttribute("bank") or 1 end
     if self:GetAttribute("editing") then page = self:GetAttribute("editpage") or page end
     self:SetAttribute("activepage", page)
-    for i = 1, 12 do
+    for i = 1, self:GetAttribute("buttons") or 12 do
         local button = self:GetFrameRef("button" .. i)
         local kind = button:GetAttribute("binding-type-" .. page)
         local visible = button:GetAttribute("configured") and
@@ -981,10 +986,10 @@ local function createPanel()
         function() return db.grid.x end, function(value) db.grid.x = value end)
     range(gridPage, "GridY", "Row height (Y)", 164, 20, 200, 2,
         function() return db.grid.y end, function(value) db.grid.y = value end)
-    label(gridPage, "Dragged spell circles snap their centres to\nthe lines. Lines show only while editing.", 16, -236)
+    label(gridPage, "Spell circles, Interact, and Target snap their\ncentres to the lines, shown only while editing.", 16, -236)
     local utilityPage = page("Utility", 324)
     counter(utilityPage, "UtilityCount", "Utility buttons", 0, function() return db.utilityCount end,
-        function(value) db.utilityCount = value end, 0, function() return 12 end)
+        function(value) db.utilityCount = value end, 0, function() return MAX_UTILITY end)
     counter(utilityPage, "UtilityRows", "Rows", 44,
         function() return math.min(db.utilityLayout.rows, math.max(db.utilityCount, 1)) end,
         function(value) db.utilityLayout.rows = value end, 1, function() return math.max(db.utilityCount, 1) end)
@@ -1389,12 +1394,16 @@ local function initialize()
     controlsHeader:SetAllPoints(UIParent)
     controlsHeader:EnableMouse(false)
     createExtraControls()
-    for i = 1, 12 do
+    for i = 1, MAX_BUTTONS do
         spells[i] = createButton(header, "spells", i)
-        tools[i] = createButton(utilityGroup, "utility", i)
         header:SetFrameRef("button" .. i, spells[i])
+    end
+    for i = 1, MAX_UTILITY do
+        tools[i] = createButton(utilityGroup, "utility", i)
         utility:SetFrameRef("button" .. i, tools[i])
     end
+    header:SetAttribute("buttons", MAX_BUTTONS)
+    utility:SetAttribute("buttons", MAX_UTILITY)
     switch = roundControl("SPTouchBarsSwitch", header, "switch", "SecureHandlerClickTemplate")
     extras[3] = switch
     switch.translucent = true
