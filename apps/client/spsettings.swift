@@ -715,7 +715,7 @@ struct SettingsView: View {
     }
 
     // Finger chords (spevent.m): two fingers right-click, three middle-click, at one finger's spot.
-    private var touch: some View {
+    @ViewBuilder private var touch: some View {
         Section {
             Toggle("Show R Button", isOn: Binding(get: { settings.now.thumbEnabled }, set: {
                 UserDefaults.standard.set($0, forKey: thumbEnabledKey)
