@@ -233,7 +233,10 @@ static void sp_overlay_tick(void) {
         fps, MIN(100.0, gpu / (secs * 1e7)), frames ? gpu / 1e6 / frames : 0.0,
         cpu < 0 ? @"?" : [NSString stringWithFormat:@"%d%%", cpu],
         vm.phys_footprint / 1073741824.0, os_proc_available_memory() / 1073741824.0, sp_stats_thermal()];
-    [sp_overlay_label sizeToFit];
+    // Measured unbounded: a two-line label's sizeToFit keeps its current width, so after a short
+    // reading ("fair") a longer one ("serious", "critical") was cut off instead of widening it.
+    CGSize fit = [sp_overlay_label sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)];
+    sp_overlay_label.bounds = CGRectMake(0, 0, ceil(fit.width), ceil(fit.height));
     // Top left, inside the safe area (clear of a phone's camera cutout and rounded corners). 15 pt in,
     // not 8: at 8 the screen's corner clipped the first digit on the iPhone Duo (about 7 pt, a digit).
     UIEdgeInsets safe = host.safeAreaInsets;
