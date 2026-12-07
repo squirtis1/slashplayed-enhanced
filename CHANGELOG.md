@@ -25,7 +25,8 @@ All notable changes to Slashplayed are documented here. The format is based on
 - Copy and paste in the game's text boxes: Cmd+V pastes from the device's clipboard (an addon's
   import code, a macro), and Cmd+C copies to it.
 - Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as
-  Bagnon does, and OneForAll for Forever.
+  Bagnon does, and OneForAll and Forever Simple Range (range to your target, and on nameplates once
+  turned on in /frange) for Forever.
 - A Look Speed setting, 0.5× to 8×, for turning the camera with a finger, which now turns twice as
   fast by default.
 - High Frame Rate in Settings > Display, on a ProMotion iPhone: the game can run at up to 120 fps
