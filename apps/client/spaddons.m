@@ -173,6 +173,13 @@ static NSArray<NSDictionary *> *sp_default_addons(void) {
           @"url": @"https://edge.forgecdn.net/files/10084/269/ForeverRange-0.25.2-minimal.zip",
           @"sha256": @"4a40f9a764b3db54f6829de1dc936aa0e87db2ec52d33fe2a1e139dc876a187a",
           @"names": @[@"ForeverRange"], @"flavors": @[@"forever"]},
+        // CurseForge file 10108681 (Layer-Swap 1.14.75, by Adam5288): one zip whose TOCs list Forever,
+        // Classic Era, and Anniversary. /ls swaps layer; it hosts swaps for others from login until
+        // turned off. All rights reserved, so each device fetches the author's file, as above.
+        @{@"label": @"Layer-Swap", @"file": @"LayerSwap-1.14.75.zip",
+          @"url": @"https://edge.forgecdn.net/files/10108/681/LayerSwap-1.14.75.zip",
+          @"sha256": @"fce733ebd7dd018ad1b9fa8ad3a155eea9745342b0f0323bd9ed6c304ab8cc67",
+          @"names": @[@"LayerSwap"], @"flavors": @[@"classic_era", @"anniversary", @"forever"]},
     ];
 }
 
