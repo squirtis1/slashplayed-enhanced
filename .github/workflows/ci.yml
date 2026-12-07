@@ -9,10 +9,11 @@
 # to pull_request_target.
 name: CI
 
+# This fork runs CI only when started by hand (Actions > CI > Run workflow, or
+# `gh workflow run ci.yml --ref <branch>`), alongside a prerelease build: GitHub pauses a fork's
+# workflows when its Actions usage gets large, and a full run on every push doubled it.
 on:
-  pull_request:
-  push:
-    branches: [main, enhanced]
+  workflow_dispatch:
 
 permissions:
   contents: read
