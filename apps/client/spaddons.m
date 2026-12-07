@@ -166,16 +166,10 @@ static NSArray<NSDictionary *> *sp_default_addons(void) {
           @"url": @"https://edge.forgecdn.net/files/10080/907/OneForAll-6.10.0.zip",
           @"sha256": @"5d1af792cd9e16d8f606b4b7972c4e649f73ee40da40d333e779dd60c6ac464b",
           @"names": @[@"OneForAll"], @"flavors": @[@"forever"]},
-        // CurseForge file 10084269 (Forever Simple Range 0.25.2, by Tarolg): Forever only. Range to the
-        // target and mouseover, with nameplate range off until turned on in /frange. Its license allows
-        // installing, not redistributing, so each device fetches the author's file from CurseForge.
-        @{@"label": @"Forever Simple Range", @"file": @"ForeverRange-0.25.2-minimal.zip",
-          @"url": @"https://edge.forgecdn.net/files/10084/269/ForeverRange-0.25.2-minimal.zip",
-          @"sha256": @"4a40f9a764b3db54f6829de1dc936aa0e87db2ec52d33fe2a1e139dc876a187a",
-          @"names": @[@"ForeverRange"], @"flavors": @[@"forever"]},
         // CurseForge file 10108681 (Layer-Swap 1.14.75, by Adam5288): one zip whose TOCs list Forever,
         // Classic Era, and Anniversary. /ls swaps layer; it hosts swaps for others from login until
-        // turned off. All rights reserved, so each device fetches the author's file, as above.
+        // turned off. Its license allows installing, not redistributing, so each device fetches the
+        // author's file from CurseForge.
         @{@"label": @"Layer-Swap", @"file": @"LayerSwap-1.14.75.zip",
           @"url": @"https://edge.forgecdn.net/files/10108/681/LayerSwap-1.14.75.zip",
           @"sha256": @"fce733ebd7dd018ad1b9fa8ad3a155eea9745342b0f0323bd9ed6c304ab8cc67",

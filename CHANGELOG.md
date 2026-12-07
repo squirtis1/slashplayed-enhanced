@@ -25,8 +25,7 @@ All notable changes to Slashplayed are documented here. The format is based on
 - Copy and paste in the game's text boxes: Cmd+V pastes from the device's clipboard (an addon's
   import code, a macro), and Cmd+C copies to it.
 - Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as
-  Bagnon does, and OneForAll and Forever Simple Range (range to your target, and on nameplates once
-  turned on in /frange) for Forever. Layer-Swap (/ls) downloads for Forever, Classic Era, and
+  Bagnon does, and OneForAll for Forever. Layer-Swap (/ls) downloads for Forever, Classic Era, and
   Anniversary: one click swaps your layer, and it hosts swaps for other players until you turn
   Host off.
 - A Tab keyboard button (Settings > Controls > Keyboard Buttons), like Ctrl and Alt: tap it for
