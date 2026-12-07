@@ -188,7 +188,7 @@ static void sp_test_keyboard_taps(SPInputView *view) {
     // delay, which would land in later tests' events, so only its presence is checked.)
     UIButton *(^chip)(NSString *) = ^UIButton *(NSString *name) {
         for (UIView *v in sp_chat_composer.subviews)
-            if ([v isKindOfClass:UIScrollView.class])
+            if ([v.accessibilityIdentifier isEqualToString:@"sp.chat-quick"])
                 for (UIView *c in v.subviews)
                     if ([c.accessibilityIdentifier isEqualToString:[@"sp.chat-" stringByAppendingString:name]])
                         return (UIButton *)c;
@@ -197,6 +197,12 @@ static void sp_test_keyboard_taps(SPInputView *view) {
     void (^press)(NSString *) = ^(NSString *name) { [chip(name) sendActionsForControlEvents:UIControlEventTouchUpInside]; };
     sp_test_check(chip(@"quick-/sit") && chip(@"quick-/sleep") && chip(@"quick-gg") && chip(@"quick-gei") &&
                   chip(@"channel-/p") && chip(@"channel-/g"), @"The quick row has channels, commands, and phrases.");
+    [sp_chat_composer layoutIfNeeded];
+    UIButton *first = chip(@"channel-/s"), *last = chip(@"quick-heals");
+    sp_test_check(first.frame.origin.y == 0 && last.frame.origin.y > first.frame.origin.y &&
+                  CGRectGetMaxX(last.frame) <= sp_chat_composer.bounds.size.width &&
+                  CGRectGetMaxY(last.superview.frame) <= sp_chat_composer.bounds.size.height,
+                  @"The quick picks wrap downward inside the bar instead of scrolling sideways.");
     press(@"quick-gg"); press(@"quick-ty");
     sp_test_check([sp_chat_composer.field.text isEqualToString:@"gg ty"] && sp_chat_composer.superview == view,
                   @"Phrase chips add to the line, spaced, and leave the bar open.");

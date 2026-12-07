@@ -96,12 +96,15 @@ static NSString *sp_chat_with_channel(NSString *text, NSString *channel) {
     while ([rest hasPrefix:@" "]) rest = [rest substringFromIndex:1];
     return [NSString stringWithFormat:@"%@ %@", channel, rest];
 }
-static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
+// The quick picks wrap into rows of chips rather than one swiped line: a swipe there reached the game
+// view under the bar and could leave the screen unresponsive, and taps alone never do.
+static const CGFloat sp_chat_row = 46, sp_chat_chip = 30, sp_chat_gap = 6;
 
 @implementation SPChatComposer {
     UITextField *_field;
     NSArray<UIButton *> *_buttons;
-    UIScrollView *_quick;
+    UIView *_quick;
+    NSMutableArray<UIButton *> *_chips;
     __weak UIView *_host;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -138,14 +141,11 @@ static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
         [buttons addObject:b];
     }
     _buttons = buttons;
-    // One swipeable line of chips, so the list can grow without crowding a phone's width.
-    _quick = [UIScrollView new];
-    _quick.showsHorizontalScrollIndicator = NO;
-    _quick.alwaysBounceHorizontal = YES;
+    _quick = [UIView new];
     _quick.accessibilityIdentifier = @"sp.chat-quick";
     [self addSubview:_quick];
+    _chips = [NSMutableArray array];
     UIFont *chipFont = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-    __block CGFloat x = 8;
     UIColor *blue = [UIColor colorWithRed:0.55 green:0.78 blue:1 alpha:1];
     void (^add)(NSString *, NSString *, UIColor *, SEL) = ^(NSString *title, NSString *identifier, UIColor *tint, SEL action) {
         UIButton *chip = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -157,9 +157,9 @@ static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
         chip.accessibilityIdentifier = identifier;
         [chip addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
         CGFloat w = ceil([title sizeWithAttributes:@{NSFontAttributeName: chipFont}].width) + 22;
-        chip.frame = CGRectMake(x, 4, MAX(w, 44), sp_chat_quick_row - 10);
-        x += chip.frame.size.width + 6;
+        chip.frame = CGRectMake(0, 0, MAX(w, 44), sp_chat_chip);
         [self->_quick addSubview:chip];
+        [self->_chips addObject:chip];
     };
     for (NSArray<NSString *> *c in sp_chat_channels())
         add([NSString stringWithFormat:@"%@ %@", c[0], c[1]], [@"sp.chat-channel-" stringByAppendingString:c[0]],
@@ -167,10 +167,21 @@ static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
     for (NSString *item in sp_chat_quick_items())
         add(item, [@"sp.chat-quick-" stringByAppendingString:item], [item hasPrefix:@"/"] ? gold : UIColor.whiteColor,
             @selector(quickTapped:));
-    _quick.contentSize = CGSizeMake(x + 2, sp_chat_quick_row - 2);
     return self;
 }
 - (UITextField *)field { return _field; }
+// Flows the chips left to right, wrapping at width, and returns the height they take. With place
+// NO it only measures, so openIn: can size the bar before it's laid out.
+- (CGFloat)flowChipsInWidth:(CGFloat)width place:(BOOL)place {
+    CGFloat x = 8, y = 0;
+    for (UIButton *chip in _chips) {
+        CGFloat w = chip.frame.size.width;
+        if (x > 8 && x + w > width - 8) { x = 8; y += sp_chat_chip + sp_chat_gap; }
+        if (place) chip.frame = CGRectMake(x, y, w, sp_chat_chip);
+        x += w + sp_chat_gap;
+    }
+    return y + sp_chat_chip + 8;
+}
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat h = sp_chat_row, x = self.bounds.size.width - 6;
@@ -180,7 +191,8 @@ static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
         b.frame = CGRectMake(x, 0, w, h);
     }
     _field.frame = CGRectMake(12, 0, MAX(0, x - 18), h);
-    _quick.frame = CGRectMake(0, sp_chat_row - 4, self.bounds.size.width, sp_chat_quick_row);
+    CGFloat width = self.bounds.size.width;
+    _quick.frame = CGRectMake(0, sp_chat_row - 4, width, [self flowChipsInWidth:width place:YES]);
 }
 - (void)channelTapped:(UIButton *)chip {
     NSString *channel = [chip.accessibilityIdentifier substringFromIndex:@"sp.chat-channel-".length];
@@ -202,7 +214,8 @@ static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
     UIEdgeInsets safe = host.safeAreaInsets;
     CGFloat room = host.bounds.size.width - safe.left - safe.right - 16;
     CGFloat w = MIN(room, 720);
-    self.frame = CGRectMake(safe.left + 8 + (room - w) / 2, safe.top + 8, w, sp_chat_row + sp_chat_quick_row);
+    CGFloat h = sp_chat_row - 4 + [self flowChipsInWidth:w place:NO];
+    self.frame = CGRectMake(safe.left + 8 + (room - w) / 2, safe.top + 8, w, h);
     [host addSubview:self];
     [_field becomeFirstResponder];
 }
