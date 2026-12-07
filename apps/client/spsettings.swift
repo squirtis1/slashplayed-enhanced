@@ -68,6 +68,9 @@ private let lookSpeedDefault = 2.0
 private let lookSpeedRange = 0.5...4.0
 // spstats.m's one-line performance overlay at the top of the game; on when unset.
 private let perfOverlayKey = "sp_perf_overlay"
+// High Frame Rate: the screen's own rate (120 on ProMotion) instead of 60 (spframerate.h). Unset, on for an iPad
+// (always uncapped) and off for an iPhone; the shims read it when the game loads.
+private let highFrameRateKey = "sp_high_frame_rate"
 // Lock Controls: R, the joystick, and the keyboard keys work but don't move (spthumb.m reads it at each touch).
 private let controlsLockedKey = "sp_controls_locked"
 
@@ -161,6 +164,7 @@ struct Snapshot {
     var keyboardSize = keyboardDefaultSize
     var lookSpeed = lookSpeedDefault
     var perfOverlay = true
+    var highFrameRate = false
     var controlsLocked = false
     var games: [Game] = []
     var version = "Unknown"
@@ -213,6 +217,8 @@ final class Settings: ObservableObject {
         let lookSpeed = (UserDefaults.standard.object(forKey: lookSpeedKey) as? NSNumber)?.doubleValue ?? lookSpeedDefault
         s.lookSpeed = lookSpeed.isFinite ? min(lookSpeedRange.upperBound, max(lookSpeedRange.lowerBound, lookSpeed)) : lookSpeedDefault
         s.perfOverlay = UserDefaults.standard.object(forKey: perfOverlayKey) as? Bool ?? true
+        s.highFrameRate = UserDefaults.standard.object(forKey: highFrameRateKey) as? Bool
+            ?? (UIDevice.current.userInterfaceIdiom != .phone)
         s.controlsLocked = UserDefaults.standard.bool(forKey: controlsLockedKey)
         s.games = flavors.map { flavor in
             var updated: ObjCBool = false
@@ -641,6 +647,16 @@ struct SettingsView: View {
             }))
         } footer: {
             Text("Shows frame rate, GPU and CPU use, memory, and heat in the top-left corner of the game, updated every second. Heat is iOS’s thermal state (nominal, fair, serious, critical): iOS doesn’t give apps a temperature.")
+        }
+        if UIScreen.main.maximumFramesPerSecond > 60 {
+            Section {
+                Toggle("High Frame Rate", isOn: Binding(get: { settings.now.highFrameRate }, set: {
+                    settings.now.highFrameRate = $0
+                    UserDefaults.standard.set($0, forKey: highFrameRateKey)
+                }))
+            } footer: {
+                Text("Lets the game run at up to \(UIScreen.main.maximumFramesPerSecond) fps instead of 60. Raise the game’s own frame-rate limit to match. The device gets hotter: watch Heat in the overlay, and lower the game’s graphics settings if it climbs. Takes effect the next time the game starts.")
+            }
         }
         #endif
         Section {

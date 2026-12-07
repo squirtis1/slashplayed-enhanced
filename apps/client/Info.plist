@@ -30,6 +30,7 @@
 	     spsignin.swift), so nothing app-wide decides it. -->
 	<!-- Trackpad and mouse clicks arrive as indirect pointer touches with button masks. -->
 	<key>UIApplicationSupportsIndirectInputEvents</key><true/>
+	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
 	<key>UIApplicationSceneManifest</key><dict>
 		<key>UIApplicationSupportsMultipleScenes</key><false/>
 		<key>UIApplicationPreferredDefaultSceneSessionRole</key><string>UIWindowSceneSessionRoleApplication</string>

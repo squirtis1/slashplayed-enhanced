@@ -37,6 +37,16 @@ static void sp_test_run(void) {
                   @"1920 preserves the screenshot iPad's aspect ratio with even pixels.");
     sp_test_check(CGSizeEqualToSize(sp_resolution_pixels(CGSizeMake(1024, 1366), 2560.0 / 1366, YES), CGSizeMake(1920, 2560)),
                   @"2560 has the matching portrait dimensions.");
+    // High Frame Rate: the client is told the screen's own rate when it's on, 60 when it's off.
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setBool:NO forKey:sp_high_frame_rate_key];
+    sp_test_check(sp_CGDisplayModeGetRefreshRate(nil) == 60, @"High frame rate off reports 60 Hz.");
+    [defaults setBool:YES forKey:sp_high_frame_rate_key];
+    sp_test_check(sp_CGDisplayModeGetRefreshRate(nil) == (double)UIScreen.mainScreen.maximumFramesPerSecond,
+                  @"High frame rate on reports the screen's own rate.");
+    [defaults removeObjectForKey:sp_high_frame_rate_key];
+    sp_test_check(sp_high_frame_rate() == (UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone),
+                  @"Unset, high frame rate is on for an iPad and off for an iPhone.");
     sp_test_check(sp_CGDisplayRegisterReconfigurationCallback(NULL, NULL) == 1001, @"Null callbacks are rejected.");
     sp_CGDisplayRegisterReconfigurationCallback(sp_test_display_changed, &sp_test_checks);
     sp_CGDisplayRegisterReconfigurationCallback(sp_test_display_changed, &sp_test_checks);

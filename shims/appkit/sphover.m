@@ -9,6 +9,7 @@
 
 #import <Metal/Metal.h>
 #include "sphoverstrip.h"
+#include "spframerate.h"
 
 __asm__(".linker_option \"-framework\", \"Metal\"");
 
@@ -159,10 +160,28 @@ static void sp_hover_capture(id<MTLCommandBuffer> cb, id drawable) {
 }
 
 static void (*sp_present_orig)(id, SEL, id);
+static void (*sp_present_after_orig)(id, SEL, id, CFTimeInterval);
+// With high frame rate off, the client's plain presents go out at most every 1/60 s: the Info.plist lets
+// an iPhone's ProMotion screen run at 120, so the 60 that iOS used to impose is kept here instead.
+// Read once, at the first present: the setting is changed on the start screen, before the game loads.
+static BOOL sp_present_paced(void) {
+    static dispatch_once_t once;
+    static BOOL paced;
+    dispatch_once(&once, ^{
+        paced = !sp_high_frame_rate() && sp_screen_max_fps() > 60;
+        sp_stub_log([NSString stringWithFormat:@"frame rate: screen %ld Hz, %s", (long)sp_screen_max_fps(),
+                     paced ? "presents paced to 60" : "uncapped"].UTF8String);
+    });
+    return paced;
+}
 static void sp_present(id self, SEL _cmd, id drawable) {
     sp_loading_frame();
     sp_stats_frame();
     sp_hover_capture(self, drawable);
+    if (sp_present_after_orig && sp_present_paced()) {
+        sp_present_after_orig(self, @selector(presentDrawable:afterMinimumDuration:), drawable, 1.0 / 60);
+        return;
+    }
     sp_present_orig(self, _cmd, drawable);
 }
 static void (*sp_present_at_orig)(id, SEL, id, CFTimeInterval);
@@ -172,7 +191,6 @@ static void sp_present_at(id self, SEL _cmd, id drawable, CFTimeInterval t) {
     sp_hover_capture(self, drawable);
     sp_present_at_orig(self, _cmd, drawable, t);
 }
-static void (*sp_present_after_orig)(id, SEL, id, CFTimeInterval);
 static void sp_present_after(id self, SEL _cmd, id drawable, CFTimeInterval t) {
     sp_loading_frame();
     sp_stats_frame();
