@@ -182,8 +182,12 @@ static void sp_request_high_frame_rate(NSInteger fps) {
     dispatch_async(dispatch_get_main_queue(), ^{
         static CADisplayLink *link;
         if (link) return;
-        link = [CADisplayLink displayLinkWithTarget:[SPFrameRateRequest new] selector:@selector(tick:)];
-        link.preferredFrameRateRange = CAFrameRateRangeMake(fps * 2 / 3, fps, fps);
+        // Found at run time: this dylib doesn't link QuartzCore (UIKit has it loaded), so neither the
+        // class nor CAFrameRateRangeMake may be referenced directly.
+        link = [NSClassFromString(@"CADisplayLink") displayLinkWithTarget:[SPFrameRateRequest new]
+                                                                 selector:@selector(tick:)];
+        if (!link) return;
+        link.preferredFrameRateRange = (CAFrameRateRange){ .minimum = fps * 2 / 3, .maximum = fps, .preferred = fps };
         [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     });
 }
