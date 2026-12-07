@@ -13,8 +13,9 @@ All notable changes to Slashplayed are documented here. The format is based on
   length, and whether it shows, are in the touch-bar layout editor's Controls tab.
 - An on-screen keyboard: tap Chat for a text bar with the iPhone keyboard (dictation and paste work
   in it). Chat sends a message or /command, Type types into the game text box you tapped, and Paste
-  pastes the clipboard into it, for a long addon import code. A row of quick picks under it runs
-  common commands (/sit, /sleep, /dance, /roll, and more) in one tap, and adds phrases like gg, ty,
+  pastes the clipboard into it, for a long addon import code. A row of quick picks under it starts
+  with the channels (Say, Party, Guild, Raid, Whisper, Trade, and more), which point the line at one,
+  then runs common commands (/sit, /sleep, /dance, /roll, and more) in one tap, and adds phrases like gg, ty,
   or inv to the line.
 - Grid snap for spell circles, Interact, and Target in the touch-bar layout editor (Spells > Grid
   snap): they snap to faint guide lines, 48 by 48 to start, with separate column and row sizes that
@@ -77,8 +78,7 @@ All notable changes to Slashplayed are documented here. The format is based on
 
 ### Changed
 
-- New touch-bar layouts start with larger spell circles (76, the main one still 100); saved
-  layouts keep their sizes.
+- New touch-bar layouts start with every spell circle at 76; saved layouts keep their sizes.
 - The touch-bar utility bar holds up to 30 icons, up from 12: set Rows to 3 for a 10 by 3 block.
 - Space is now a square that works like Ctrl, Alt, and Shift: hold to press, drag to move.
 - The on-screen buttons, joystick, and R are more see-through, so the game shows behind them.

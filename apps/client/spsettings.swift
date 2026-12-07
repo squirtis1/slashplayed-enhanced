@@ -727,7 +727,7 @@ struct SettingsView: View {
                 Text("Hold Ctrl, Shift, or Alt while using a finger, Apple Pencil, R, or another key. Drag a modifier square to move it.")
                 Text("Space works like the modifiers: hold to press it, drag the square to move it.")
                 Text("Tap Menu to open the game menu (Esc). Tap Layout to open the touch-bar layout editor (/sptouch, Forever only). Dragging either one moves it without opening anything. Size and positions are saved on this device.")
-                Text("Tap Chat for the on-screen keyboard: Chat sends a message or /command, Type types into the game text box you tapped first, and Paste pastes the clipboard into it. The row underneath runs common commands like /sit at once, and adds phrases like gg to the line.")
+                Text("Tap Chat for the on-screen keyboard: Chat sends a message or /command, Type types into the game text box you tapped first, and Paste pastes the clipboard into it. The row underneath points the line at a channel (/p, /g, and more), runs common commands like /sit at once, and adds phrases like gg to the line.")
                 Text("Camera zoom is a slider under the minimap, from the touch-bar layout editor (Forever).")
             }
         }

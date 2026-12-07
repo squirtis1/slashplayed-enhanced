@@ -71,7 +71,30 @@ static void sp_chat_paste(void) {
 // rather than landing in whichever channel the game last used.
 static NSArray<NSString *> *sp_chat_quick_items(void) {
     return @[@"/sit", @"/sleep", @"/dance", @"/wave", @"/bow", @"/cheer", @"/lol", @"/thank", @"/roll", @"/afk",
-             @"lol", @"gg", @"ty", @"np", @"gl", @"brb", @"omw", @"inv", @"inv pls", @"lfg", @"dps", @"tank", @"heals"];
+             @"lol", @"gg", @"ty", @"np", @"gl", @"gei", @"brb", @"omw", @"inv", @"inv pls", @"lfg", @"dps", @"tank",
+             @"heals"];
+}
+// The row starts with the channels: a tap puts that channel's command at the front of the line, in place
+// of any channel already there, so the line goes where it's pointed rather than to the last channel used.
+static NSArray<NSArray<NSString *> *> *sp_chat_channels(void) {
+    return @[@[@"/s", @"Say"], @[@"/p", @"Party"], @[@"/g", @"Guild"], @[@"/raid", @"Raid"], @[@"/i", @"Instance"],
+             @[@"/w", @"Whisper"], @[@"/r", @"Reply"], @[@"/y", @"Yell"], @[@"/o", @"Officer"], @[@"/rw", @"Raid warning"],
+             @[@"/1", @"General"], @[@"/2", @"Trade"]];
+}
+// The line with its leading channel command swapped for this one (a whisper's name goes with its /w).
+static NSString *sp_chat_with_channel(NSString *text, NSString *channel) {
+    NSMutableArray<NSString *> *words = [[text componentsSeparatedByString:@" "] mutableCopy];
+    NSString *first = words.firstObject.lowercaseString;
+    BOOL known = NO;
+    for (NSArray<NSString *> *c in sp_chat_channels()) known = known || [c[0] isEqualToString:first];
+    if (known && [first isEqualToString:channel]) return text;  // already there: keep a whisper's name
+    if (known) {
+        [words removeObjectAtIndex:0];
+        if (([first isEqualToString:@"/w"]) && words.count) [words removeObjectAtIndex:0];
+    }
+    NSString *rest = [words componentsJoinedByString:@" "];
+    while ([rest hasPrefix:@" "]) rest = [rest substringFromIndex:1];
+    return [NSString stringWithFormat:@"%@ %@", channel, rest];
 }
 static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
 
@@ -122,21 +145,28 @@ static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
     _quick.accessibilityIdentifier = @"sp.chat-quick";
     [self addSubview:_quick];
     UIFont *chipFont = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-    CGFloat x = 8;
-    for (NSString *item in sp_chat_quick_items()) {
+    __block CGFloat x = 8;
+    UIColor *blue = [UIColor colorWithRed:0.55 green:0.78 blue:1 alpha:1];
+    void (^add)(NSString *, NSString *, UIColor *, SEL) = ^(NSString *title, NSString *identifier, UIColor *tint, SEL action) {
         UIButton *chip = [UIButton buttonWithType:UIButtonTypeSystem];
-        [chip setTitle:item forState:UIControlStateNormal];
-        chip.tintColor = [item hasPrefix:@"/"] ? gold : UIColor.whiteColor;
+        [chip setTitle:title forState:UIControlStateNormal];
+        chip.tintColor = tint;
         chip.titleLabel.font = chipFont;
         chip.backgroundColor = [UIColor colorWithWhite:1 alpha:0.1];
         chip.layer.cornerRadius = 8;
-        chip.accessibilityIdentifier = [@"sp.chat-quick-" stringByAppendingString:item];
-        [chip addTarget:self action:@selector(quickTapped:) forControlEvents:UIControlEventTouchUpInside];
-        CGFloat w = ceil([item sizeWithAttributes:@{NSFontAttributeName: chipFont}].width) + 22;
+        chip.accessibilityIdentifier = identifier;
+        [chip addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+        CGFloat w = ceil([title sizeWithAttributes:@{NSFontAttributeName: chipFont}].width) + 22;
         chip.frame = CGRectMake(x, 4, MAX(w, 44), sp_chat_quick_row - 10);
         x += chip.frame.size.width + 6;
-        [_quick addSubview:chip];
-    }
+        [self->_quick addSubview:chip];
+    };
+    for (NSArray<NSString *> *c in sp_chat_channels())
+        add([NSString stringWithFormat:@"%@ %@", c[0], c[1]], [@"sp.chat-channel-" stringByAppendingString:c[0]],
+            blue, @selector(channelTapped:));
+    for (NSString *item in sp_chat_quick_items())
+        add(item, [@"sp.chat-quick-" stringByAppendingString:item], [item hasPrefix:@"/"] ? gold : UIColor.whiteColor,
+            @selector(quickTapped:));
     _quick.contentSize = CGSizeMake(x + 2, sp_chat_quick_row - 2);
     return self;
 }
@@ -151,6 +181,10 @@ static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
     }
     _field.frame = CGRectMake(12, 0, MAX(0, x - 18), h);
     _quick.frame = CGRectMake(0, sp_chat_row - 4, self.bounds.size.width, sp_chat_quick_row);
+}
+- (void)channelTapped:(UIButton *)chip {
+    NSString *channel = [chip.accessibilityIdentifier substringFromIndex:@"sp.chat-channel-".length];
+    _field.text = sp_chat_with_channel(_field.text ?: @"", channel);
 }
 - (void)quickTapped:(UIButton *)chip {
     NSString *item = chip.currentTitle;

@@ -414,7 +414,7 @@ check(math.abs(SPTouchBarsMap.x - 1170) < 0.001 and math.abs(SPTouchBarsMap.y - 
 check(SPTouchBarsInteract.icon.texture == "Interface\\Cursor\\LootAll", "interact copies Blizzard's live icon")
 check(savedInteractMode == "1" and temporaryInteractMode == "3", "gamepad-only default enables nearby interaction for touch without overwriting saved setting")
 
-check(SPTouchBarsSpell1.w == 100 and SPTouchBarsSpell6.w == 76, "large primary and smaller circles")
+check(SPTouchBarsSpell1.w == 76 and SPTouchBarsSpell6.w == 76, "every spell circle starts at 76")
 check(not SPTouchBarsSpell1.shown and not SPTouchBarsUtility8.shown and not SPTouchBarsUtility9.shown,
       "empty configured slots and excess buttons are hidden by default")
 check(SPTouchBarsDB.version == 5 and next(SPTouchBarsDB.bindings) == nil, "old profiles start with private empty assignments")
@@ -472,7 +472,7 @@ dragSpell(905, 433)
 check(SPTouchBarsSpell1.x == 905 and SPTouchBarsSpell1.y == 433, "with the grid off, circles go exactly where dragged")
 click(SPTouchBarsEditorGridEnabled); SPTouchBarsEditorGridX:SetValue(80); dragSpell(880, 400)
 click(SPTouchBarsEditorSpells:IsShown() and SPTouchBarsEditorSelectedSizeIncrease or SPTouchBarsEditorUtility:IsShown() and SPTouchBarsEditorUtilitySizeIncrease or SPTouchBarsEditorControlSizeIncrease)
-check(SPTouchBarsSpell1.w == 104 and SPTouchBarsSpell2.w == 76, "only selected button resized")
+check(SPTouchBarsSpell1.w == 80 and SPTouchBarsSpell2.w == 76, "only selected button resized")
 check(SPTouchBarsSpell1.active.shown and not SPTouchBarsSpell2.active.shown, "selection highlights only selected spell")
 tick()
 check(SPTouchBarsSpell1.active.shown, "periodic icon updates retain selection")

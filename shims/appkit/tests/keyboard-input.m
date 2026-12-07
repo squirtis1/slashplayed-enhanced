@@ -186,19 +186,28 @@ static void sp_test_keyboard_taps(SPInputView *view) {
     sp_test_check(sp_chat_composer.superview == view, @"Tapping Chat opens the composer over the game.");
     // The quick row: phrases go into the field after what's typed. (A /command chip sends after a
     // delay, which would land in later tests' events, so only its presence is checked.)
-    UIButton *(^chip)(NSString *) = ^UIButton *(NSString *item) {
+    UIButton *(^chip)(NSString *) = ^UIButton *(NSString *name) {
         for (UIView *v in sp_chat_composer.subviews)
             if ([v isKindOfClass:UIScrollView.class])
                 for (UIView *c in v.subviews)
-                    if ([c.accessibilityIdentifier isEqualToString:[@"sp.chat-quick-" stringByAppendingString:item]])
+                    if ([c.accessibilityIdentifier isEqualToString:[@"sp.chat-" stringByAppendingString:name]])
                         return (UIButton *)c;
         return nil;
     };
-    sp_test_check(chip(@"/sit") && chip(@"/sleep") && chip(@"gg") && chip(@"inv"), @"The quick row has commands and phrases.");
-    [chip(@"gg") sendActionsForControlEvents:UIControlEventTouchUpInside];
-    [chip(@"ty") sendActionsForControlEvents:UIControlEventTouchUpInside];
+    void (^press)(NSString *) = ^(NSString *name) { [chip(name) sendActionsForControlEvents:UIControlEventTouchUpInside]; };
+    sp_test_check(chip(@"quick-/sit") && chip(@"quick-/sleep") && chip(@"quick-gg") && chip(@"quick-gei") &&
+                  chip(@"channel-/p") && chip(@"channel-/g"), @"The quick row has channels, commands, and phrases.");
+    press(@"quick-gg"); press(@"quick-ty");
     sp_test_check([sp_chat_composer.field.text isEqualToString:@"gg ty"] && sp_chat_composer.superview == view,
                   @"Phrase chips add to the line, spaced, and leave the bar open.");
+    press(@"channel-/p");
+    sp_test_check([sp_chat_composer.field.text isEqualToString:@"/p gg ty"], @"A channel goes at the front of the line.");
+    press(@"channel-/g");
+    sp_test_check([sp_chat_composer.field.text isEqualToString:@"/g gg ty"], @"Another channel replaces it.");
+    sp_chat_composer.field.text = @"/w Name hi"; press(@"channel-/w");
+    sp_test_check([sp_chat_composer.field.text isEqualToString:@"/w Name hi"], @"The same channel keeps a whisper's name.");
+    press(@"channel-/p");
+    sp_test_check([sp_chat_composer.field.text isEqualToString:@"/p hi"], @"Leaving a whisper drops its name too.");
     [sp_chat_composer close];
     sp_test_check(!sp_chat_composer.superview && sp_chat_composer.field.text.length == 0, @"The composer closes.");
     [sp_events removeAllObjects];

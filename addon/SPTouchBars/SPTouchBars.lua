@@ -42,7 +42,7 @@ local function defaultSpell(i)
                       {-240, -180}, {-330, 0} }
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     return { x = 0.9 + offsets[i][1] / w, y = 0.5 + offsets[i][2] / h,
-             size = i == 1 and 100 or 76 }
+             size = 76 }
 end
 local function defaultUtility(i)
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
