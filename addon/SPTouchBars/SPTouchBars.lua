@@ -295,6 +295,9 @@ local function preload(button)
     for page = first, last do
         local entry = db.bindings[bindingKey(page, button.index)]
         button:SetAttribute("binding-type-" .. page, entry and entry.kind)
+        -- Each layer's key, worked out here, so the page snippet only copies preloaded attributes as
+        -- it always had: the build that computed the key in the snippet left both bars stuck showing.
+        button:SetAttribute("binding-key-" .. page, bindingKey(page, button.index))
         for _, kind in ipairs({ "spell", "item", "macro" }) do
             local value
             if entry and entry.kind == kind then value = kind == "item" and ("item:" .. entry.value) or entry.value end
@@ -770,10 +773,7 @@ local PAGE_SNIPPET = [[
         button:SetAttribute("spell", button:GetAttribute("binding-spell-" .. page))
         button:SetAttribute("item", button:GetAttribute("binding-item-" .. page))
         button:SetAttribute("macro", button:GetAttribute("binding-macro-" .. page))
-        -- bindingKey(page, i), restated: secure snippets can't call the addon's functions.
-        local key = (page - 1) * 12 + i
-        if page ~= 6 and i > 12 then key = 90 + (page - 1) * 18 + (i - 12) end
-        button:SetAttribute("binding", key)
+        button:SetAttribute("binding", button:GetAttribute("binding-key-" .. page))
     end
 ]]
 local COMBAT_SNIPPET = [[
