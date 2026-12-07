@@ -164,13 +164,40 @@ static void (*sp_present_after_orig)(id, SEL, id, CFTimeInterval);
 // With high frame rate off, the client's plain presents go out at most every 1/60 s: the Info.plist lets
 // an iPhone's ProMotion screen run at 120, so the 60 that iOS used to impose is kept here instead.
 // Read once, at the first present: the setting is changed on the start screen, before the game loads.
+@interface SPFrameRateRequest : NSObject
+@end
+@implementation SPFrameRateRequest
+- (void)tick:(CADisplayLink *)link {
+    static int logged;
+    if (logged < 2 && link.targetTimestamp - link.timestamp > 0 && ++logged)
+        sp_stub_log([NSString stringWithFormat:@"frame rate: display link at %.0f Hz",
+                     1 / (link.targetTimestamp - link.timestamp)].UTF8String);
+}
+@end
+// High frame rate on a ProMotion iPhone: the Info.plist alone still left the game at 60. iOS picks
+// the screen's rate from what the app asks of it, and the client's own way of asking (CVDisplayLink)
+// is a no-op stub here, so its plain presents got 60. A display link that asks for the screen's
+// whole range raises it, for the life of the game; its tick does nothing but log the rate twice.
+static void sp_request_high_frame_rate(NSInteger fps) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        static CADisplayLink *link;
+        if (link) return;
+        link = [CADisplayLink displayLinkWithTarget:[SPFrameRateRequest new] selector:@selector(tick:)];
+        link.preferredFrameRateRange = CAFrameRateRangeMake(fps * 2 / 3, fps, fps);
+        [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    });
+}
 static BOOL sp_present_paced(void) {
     static dispatch_once_t once;
     static BOOL paced;
     dispatch_once(&once, ^{
-        paced = !sp_high_frame_rate() && sp_screen_max_fps() > 60;
-        sp_stub_log([NSString stringWithFormat:@"frame rate: screen %ld Hz, %s", (long)sp_screen_max_fps(),
-                     paced ? "presents paced to 60" : "uncapped"].UTF8String);
+        NSInteger fps = sp_screen_max_fps();
+        BOOL high = sp_high_frame_rate();
+        paced = !high && fps > 60;
+        if (high && fps > 60) sp_request_high_frame_rate(fps);
+        sp_stub_log([NSString stringWithFormat:@"frame rate: screen %ld Hz, %s", (long)fps,
+                     paced ? "presents paced to 60" : high && fps > 60 ? "uncapped, asked for the screen's rate"
+                                                                      : "uncapped"].UTF8String);
     });
     return paced;
 }

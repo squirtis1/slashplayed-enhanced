@@ -30,8 +30,9 @@ All notable changes to Slashplayed are documented here. The format is based on
 - High Frame Rate in Settings > Display, on a ProMotion iPhone: the game can run at up to 120 fps
   instead of 60 (raise its own frame-rate limit too). Off by default, since it runs hotter; an iPad
   keeps its uncapped 120.
-- A performance overlay in the top-left corner of the game: frame rate, GPU and CPU use, memory, and heat
-  (iOS's thermal state), updated every second. Turn it off in Settings > Display.
+- A two-line performance overlay in the top-left corner of the game: frame rate, GPU and CPU use,
+  then memory and heat (iOS's thermal state), updated every second. Turn it off in Settings >
+  Display.
 
 
 - Slashplayed Enhanced fork documentation, bringing the iPad interaction and UI improvements together
