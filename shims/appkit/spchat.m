@@ -66,9 +66,19 @@ static void sp_chat_paste(void) {
 - (void)close;
 @end
 
+// The quick row under the bar. A /command runs at once (emotes, /roll, /afk); a phrase goes into the
+// field, after anything already typed, so it can follow /p, /g, or /w Name before Chat sends it,
+// rather than landing in whichever channel the game last used.
+static NSArray<NSString *> *sp_chat_quick_items(void) {
+    return @[@"/sit", @"/sleep", @"/dance", @"/wave", @"/bow", @"/cheer", @"/lol", @"/thank", @"/roll", @"/afk",
+             @"lol", @"gg", @"ty", @"np", @"gl", @"brb", @"omw", @"inv", @"inv pls", @"lfg", @"dps", @"tank", @"heals"];
+}
+static const CGFloat sp_chat_row = 46, sp_chat_quick_row = 40;
+
 @implementation SPChatComposer {
     UITextField *_field;
     NSArray<UIButton *> *_buttons;
+    UIScrollView *_quick;
     __weak UIView *_host;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -105,25 +115,60 @@ static void sp_chat_paste(void) {
         [buttons addObject:b];
     }
     _buttons = buttons;
+    // One swipeable line of chips, so the list can grow without crowding a phone's width.
+    _quick = [UIScrollView new];
+    _quick.showsHorizontalScrollIndicator = NO;
+    _quick.alwaysBounceHorizontal = YES;
+    _quick.accessibilityIdentifier = @"sp.chat-quick";
+    [self addSubview:_quick];
+    UIFont *chipFont = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    CGFloat x = 8;
+    for (NSString *item in sp_chat_quick_items()) {
+        UIButton *chip = [UIButton buttonWithType:UIButtonTypeSystem];
+        [chip setTitle:item forState:UIControlStateNormal];
+        chip.tintColor = [item hasPrefix:@"/"] ? gold : UIColor.whiteColor;
+        chip.titleLabel.font = chipFont;
+        chip.backgroundColor = [UIColor colorWithWhite:1 alpha:0.1];
+        chip.layer.cornerRadius = 8;
+        chip.accessibilityIdentifier = [@"sp.chat-quick-" stringByAppendingString:item];
+        [chip addTarget:self action:@selector(quickTapped:) forControlEvents:UIControlEventTouchUpInside];
+        CGFloat w = ceil([item sizeWithAttributes:@{NSFontAttributeName: chipFont}].width) + 22;
+        chip.frame = CGRectMake(x, 4, MAX(w, 44), sp_chat_quick_row - 10);
+        x += chip.frame.size.width + 6;
+        [_quick addSubview:chip];
+    }
+    _quick.contentSize = CGSizeMake(x + 2, sp_chat_quick_row - 2);
     return self;
 }
 - (UITextField *)field { return _field; }
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat h = self.bounds.size.height, x = self.bounds.size.width - 6;
+    CGFloat h = sp_chat_row, x = self.bounds.size.width - 6;
     for (UIButton *b in _buttons.reverseObjectEnumerator) {
         CGFloat w = [b.currentTitle isEqualToString:@"✕"] ? 40 : 58;
         x -= w;
         b.frame = CGRectMake(x, 0, w, h);
     }
     _field.frame = CGRectMake(12, 0, MAX(0, x - 18), h);
+    _quick.frame = CGRectMake(0, sp_chat_row - 4, self.bounds.size.width, sp_chat_quick_row);
+}
+- (void)quickTapped:(UIButton *)chip {
+    NSString *item = chip.currentTitle;
+    if ([item hasPrefix:@"/"]) {
+        [self close];
+        sp_chat_send(item, 0.25);
+        return;
+    }
+    NSString *text = _field.text ?: @"";
+    if (text.length && ![text hasSuffix:@" "]) text = [text stringByAppendingString:@" "];
+    _field.text = [text stringByAppendingString:item];
 }
 - (void)openIn:(UIView *)host {
     _host = host;
     UIEdgeInsets safe = host.safeAreaInsets;
     CGFloat room = host.bounds.size.width - safe.left - safe.right - 16;
     CGFloat w = MIN(room, 720);
-    self.frame = CGRectMake(safe.left + 8 + (room - w) / 2, safe.top + 8, w, 46);
+    self.frame = CGRectMake(safe.left + 8 + (room - w) / 2, safe.top + 8, w, sp_chat_row + sp_chat_quick_row);
     [host addSubview:self];
     [_field becomeFirstResponder];
 }

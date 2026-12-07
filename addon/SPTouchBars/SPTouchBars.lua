@@ -42,7 +42,7 @@ local function defaultSpell(i)
                       {-240, -180}, {-330, 0} }
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     return { x = 0.9 + offsets[i][1] / w, y = 0.5 + offsets[i][2] / h,
-             size = i == 1 and 100 or 68 }
+             size = i == 1 and 100 or 76 }
 end
 local function defaultUtility(i)
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
@@ -146,11 +146,17 @@ local function loadSettings()
         config.enabled = config.enabled ~= false
         db.controls[key] = config
     end
-    -- Grid snap for spell circles while editing: on by default, cell size in UI units.
-    if type(db.grid) ~= "table" then db.grid = {} end
+    -- Grid snap while editing: on by default, cell size in UI units. A preference rather than a
+    -- layout, so it's account-wide (SPTouchBarsAccount) and an alt starts with the same grid; the
+    -- first load adopts this character's saved grid, and defaults fill only what was never saved.
+    if type(SPTouchBarsAccount) ~= "table" then SPTouchBarsAccount = {} end
+    if type(SPTouchBarsAccount.grid) ~= "table" then
+        SPTouchBarsAccount.grid = type(db.grid) == "table" and db.grid or {}
+    end
+    db.grid = SPTouchBarsAccount.grid
     db.grid.enabled = db.grid.enabled ~= false
-    db.grid.x = math.floor(number(db.grid.x, 80, 20, 200) + 0.5)
-    db.grid.y = math.floor(number(db.grid.y, 80, 20, 200) + 0.5)
+    db.grid.x = math.floor(number(db.grid.x, 48, 20, 200) + 0.5)
+    db.grid.y = math.floor(number(db.grid.y, 48, 20, 200) + 0.5)
     -- The zoom slider: under the minimap until it's dragged somewhere (then x, y like the others).
     if type(db.zoom) ~= "table" then db.zoom = {} end
     db.zoom.enabled = db.zoom.enabled ~= false

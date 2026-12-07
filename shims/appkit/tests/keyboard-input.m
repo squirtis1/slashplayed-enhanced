@@ -184,8 +184,23 @@ static void sp_test_keyboard_taps(SPInputView *view) {
     tap = sp_test_touch(chat, chat.center); event = sp_test_event(@[tap]);
     sp_test_send(tap, UITouchPhaseBegan, event); sp_test_send(tap, UITouchPhaseEnded, event);
     sp_test_check(sp_chat_composer.superview == view, @"Tapping Chat opens the composer over the game.");
+    // The quick row: phrases go into the field after what's typed. (A /command chip sends after a
+    // delay, which would land in later tests' events, so only its presence is checked.)
+    UIButton *(^chip)(NSString *) = ^UIButton *(NSString *item) {
+        for (UIView *v in sp_chat_composer.subviews)
+            if ([v isKindOfClass:UIScrollView.class])
+                for (UIView *c in v.subviews)
+                    if ([c.accessibilityIdentifier isEqualToString:[@"sp.chat-quick-" stringByAppendingString:item]])
+                        return (UIButton *)c;
+        return nil;
+    };
+    sp_test_check(chip(@"/sit") && chip(@"/sleep") && chip(@"gg") && chip(@"inv"), @"The quick row has commands and phrases.");
+    [chip(@"gg") sendActionsForControlEvents:UIControlEventTouchUpInside];
+    [chip(@"ty") sendActionsForControlEvents:UIControlEventTouchUpInside];
+    sp_test_check([sp_chat_composer.field.text isEqualToString:@"gg ty"] && sp_chat_composer.superview == view,
+                  @"Phrase chips add to the line, spaced, and leave the bar open.");
     [sp_chat_composer close];
-    sp_test_check(!sp_chat_composer.superview, @"The composer closes.");
+    sp_test_check(!sp_chat_composer.superview && sp_chat_composer.field.text.length == 0, @"The composer closes.");
     [sp_events removeAllObjects];
     sp_chat_send(@"Hi /", 0);
     NSMutableArray<SPEvent *> *downs = [NSMutableArray array];

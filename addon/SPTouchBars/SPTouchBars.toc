@@ -5,4 +5,5 @@
 ## Author: Slashplayed contributors
 ## Version: 0.6.4
 ## SavedVariablesPerCharacter: SPTouchBarsDB
+## SavedVariables: SPTouchBarsAccount
 SPTouchBars.lua

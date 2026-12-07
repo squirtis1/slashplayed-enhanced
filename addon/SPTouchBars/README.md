@@ -183,7 +183,8 @@ outside the minimap, opens/closes WoW's world map, and can be dragged and resize
 Interact and Target. Editing selects the button without opening the map.
 
 **Grid snap** (Spells tab > Grid snap): while editing, dragged spell circles, Interact, and Target snap their centres to faint
-vertical and horizontal guide lines. Set the column width and row height separately, or turn it off.
+vertical and horizontal guide lines, 48 by 48 to start. Set the column width and row height separately,
+or turn it off. The grid size is saved for the whole account, so every character shares it.
 
 A **zoom slider** sits under the minimap: slide right to zoom the camera in, left to zoom out (a touch
 can't turn the scroll wheel). It follows the camera when you zoom another way. In Edit layout, drag it to

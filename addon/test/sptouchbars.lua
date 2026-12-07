@@ -414,7 +414,7 @@ check(math.abs(SPTouchBarsMap.x - 1170) < 0.001 and math.abs(SPTouchBarsMap.y - 
 check(SPTouchBarsInteract.icon.texture == "Interface\\Cursor\\LootAll", "interact copies Blizzard's live icon")
 check(savedInteractMode == "1" and temporaryInteractMode == "3", "gamepad-only default enables nearby interaction for touch without overwriting saved setting")
 
-check(SPTouchBarsSpell1.w == 100 and SPTouchBarsSpell6.w == 68, "large primary and smaller circles")
+check(SPTouchBarsSpell1.w == 100 and SPTouchBarsSpell6.w == 76, "large primary and smaller circles")
 check(not SPTouchBarsSpell1.shown and not SPTouchBarsUtility8.shown and not SPTouchBarsUtility9.shown,
       "empty configured slots and excess buttons are hidden by default")
 check(SPTouchBarsDB.version == 5 and next(SPTouchBarsDB.bindings) == nil, "old profiles start with private empty assignments")
@@ -441,12 +441,17 @@ drop(SPTouchBarsSpell1, { "spell", 7, "spell", 1001 })
 check(SPTouchBarsDB.bindings[1].value == 1001 and SPTouchBarsSpell1.icon.texture == "spell-1001", "spellbook drop uses actual spell ID")
 click(control("+"))
 check(SPTouchBarsSpell7.shown, "add a spell button")
+check(SPTouchBarsDB.grid.x == 48 and SPTouchBarsDB.grid.y == 48 and SPTouchBarsDB.grid == SPTouchBarsAccount.grid,
+      "a first load starts the account-wide snap grid at 48 by 48")
+-- The drags below are on an 80 grid.
+SPTouchBarsEditorGridX:SetValue(80); SPTouchBarsEditorGridY:SetValue(80)
+check(SPTouchBarsAccount.grid.x == 80 and SPTouchBarsAccount.grid.y == 80, "grid size changes save account-wide")
 mouse, cx, cy = true, SPTouchBarsSpell1.x, SPTouchBarsSpell1.y
 invoke(SPTouchBarsSpell1, "OnMouseDown", "LeftButton")
 cx, cy = 880, 400; tick()
 mouse = false; invoke(SPTouchBarsSpell1, "OnMouseUp", "LeftButton")
 check(math.abs(SPTouchBarsDB.spells[1].x - 880 / 1366) < 0.001, "individual position saved")
--- Grid snap, on by default at 80: dragged circles land their centres on the lines, which show while editing.
+-- Grid snap, on by default: dragged circles land their centres on the lines, which show while editing.
 check(SPTouchBarsGrid.shown and SPTouchBarsGrid.lineCount == math.floor(1365 / 80) + math.floor(767 / 80),
       "editing draws the snap grid's vertical and horizontal lines")
 local function dragSpell(x, y)
@@ -467,7 +472,7 @@ dragSpell(905, 433)
 check(SPTouchBarsSpell1.x == 905 and SPTouchBarsSpell1.y == 433, "with the grid off, circles go exactly where dragged")
 click(SPTouchBarsEditorGridEnabled); SPTouchBarsEditorGridX:SetValue(80); dragSpell(880, 400)
 click(SPTouchBarsEditorSpells:IsShown() and SPTouchBarsEditorSelectedSizeIncrease or SPTouchBarsEditorUtility:IsShown() and SPTouchBarsEditorUtilitySizeIncrease or SPTouchBarsEditorControlSizeIncrease)
-check(SPTouchBarsSpell1.w == 104 and SPTouchBarsSpell2.w == 68, "only selected button resized")
+check(SPTouchBarsSpell1.w == 104 and SPTouchBarsSpell2.w == 76, "only selected button resized")
 check(SPTouchBarsSpell1.active.shown and not SPTouchBarsSpell2.active.shown, "selection highlights only selected spell")
 tick()
 check(SPTouchBarsSpell1.active.shown, "periodic icon updates retain selection")
@@ -746,6 +751,8 @@ event("PLAYER_LOGOUT")
 check(temporaryInteractMode == nil, "logout/reload releases our temporary interaction mode")
 dofile(path); event("PLAYER_LOGIN")
 check(SPTouchBarsDB.spells[1].x == savedX and SPTouchBarsDB.bindings[1].value == 1001, "saved layout and private assignments survive reload")
+check(SPTouchBarsDB.grid == SPTouchBarsAccount.grid and SPTouchBarsDB.grid.x == 80 and SPTouchBarsDB.grid.y == 80,
+      "a saved grid size wins over the defaults after a reload")
 check(SPTouchBarsDB.utilityLayout == savedLayout and SPTouchBarsDB.utilityLayout.rows == 2
     and SPTouchBarsDB.utilityLayout.size == 60 and SPTouchBarsDB.utilityLayout.spacing == 14
     and SPTouchBarsDB.controls.target.x == targetX,
