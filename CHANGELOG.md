@@ -83,6 +83,8 @@ All notable changes to Slashplayed are documented here. The format is based on
 
 - New touch-bar layouts start with every spell circle at 76; saved layouts keep their sizes.
 - The touch-bar utility bar holds up to 30 icons, up from 12: set Rows to 3 for a 10 by 3 block.
+- Up to 30 touch-bar spell circles, up from 12 (Spells > Spell buttons). Circles 1 to 12 keep
+  their spells on every layer; the new ones start empty in columns to the left.
 - Space is now a square that works like Ctrl, Alt, and Shift: hold to press, drag to move.
 - The on-screen buttons, joystick, and R are more see-through, so the game shows behind them.
 - Smaller defaults for phones: the joystick at 69% and R and the keyboard buttons at 58%.

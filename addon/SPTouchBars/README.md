@@ -39,7 +39,7 @@ addon and reloading restores WoW's normal bars.
 - The selected control turns teal. **Button size** or **Selected control size** adjusts just that
   button, from 44 to 140 UI units, using a slider or the adjacent minus/plus buttons. With no
   selection, the panel says **Select a button to resize**. Spell count
-  runs from 1 to 12. Size depends on WoW's UI scale.
+  runs from 1 to 30. Size depends on WoW's UI scale.
 - Selecting a utility icon highlights the whole grid. **Utility buttons**, **Rows**, **Icon size**,
   and **Spacing** configure the grid; dragging any utility icon moves the group. Utility count can
   be 0 to 30 (set **Rows** to 3 for a 10 by 3 block). Spacing adjusts both axes from 0 to 48 UI units. Shrinking the count keeps assignments.

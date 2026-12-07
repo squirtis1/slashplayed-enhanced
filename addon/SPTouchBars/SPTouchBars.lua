@@ -1,9 +1,16 @@
 -- Assignments belong to this addon, never to WoW's action slots. Secure snippets select
 -- preloaded spell, item, or named-macro attributes when modifiers or sets change in combat.
 local ADDON = ...
--- Utility keys run on from the sixth bank's first slot (61) past the five spell banks (1-60), so
--- up to 30 icons take keys 61-90 without touching any spell layer's assignments.
-local MAX_BUTTONS, UTILITY_FIRST, MAX_UTILITY = 12, 61, 30
+-- Private assignment keys. Spell circles 1-12 of layers 1-5 keep their original keys 1-60, and
+-- utility icons (the sixth bank) keep 61-90, so saved setups survive. Circles 13-30 came later and
+-- take 18 keys per layer after those, 91-180, rather than renumbering anything already saved.
+local MAX_BUTTONS, UTILITY_FIRST, MAX_UTILITY = 30, 61, 30
+local MAX_KEY = 90 + 5 * 18
+local function bindingKey(page, i)
+    if page == 6 then return UTILITY_FIRST - 1 + i end
+    if i <= 12 then return (page - 1) * 12 + i end
+    return 90 + (page - 1) * 18 + (i - 12)
+end
 local MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local db, header, utility, utilityGroup, panel, switch, controlsHeader
 local extras, refreshSettings = {}, nil
@@ -40,8 +47,10 @@ local function defaultSpell(i)
     local offsets = { {0, 0}, {0, 140}, {-100, 100}, {-140, 0}, {-100, -100},
                       {0, -140}, {-240, 180}, {-240, 90}, {-240, 0}, {-240, -90},
                       {-240, -180}, {-330, 0} }
+    -- Circles 13-30 start in columns of six further left; most players place them by hand anyway.
+    local offset = offsets[i] or { -420 - math.floor((i - 13) / 6) * 90, 225 - (i - 13) % 6 * 90 }
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
-    return { x = 0.9 + offsets[i][1] / w, y = 0.5 + offsets[i][2] / h,
+    return { x = 0.9 + offset[1] / w, y = 0.5 + offset[2] / h,
              size = 76 }
 end
 local function defaultUtility(i)
@@ -104,7 +113,7 @@ local function loadSettings()
     if type(db.bindings) ~= "table" then db.bindings = {} end
     db.version = 5
     for key, entry in pairs(db.bindings) do
-        if type(key) ~= "number" or key < 1 or key > UTILITY_FIRST - 1 + MAX_UTILITY or key % 1 ~= 0 or type(entry) ~= "table"
+        if type(key) ~= "number" or key < 1 or key > MAX_KEY or key % 1 ~= 0 or type(entry) ~= "table"
             or not ((entry.kind == "spell" or entry.kind == "item") and type(entry.value) == "number"
                     and entry.value > 0 and entry.value % 1 == 0
                 or entry.kind == "macro" and type(entry.value) == "string" and #entry.value > 0) then
@@ -126,7 +135,7 @@ local function loadSettings()
     end
     -- Collapse the old individually positioned utility icons into a shared grid, preserving its center.
     if type(db.utilityLayout) ~= "table" then
-        local x, y, count = 0, 0, clamp(db.utilityCount, 1, MAX_BUTTONS)
+        local x, y, count = 0, 0, clamp(db.utilityCount, 1, 12)
         for i = 1, count do x = x + db.utility[i].x; y = y + db.utility[i].y end
         db.utilityLayout = { x = x / count, y = y / count, size = db.utility[1].size, rows = 1 }
     end
@@ -280,9 +289,11 @@ local function receive(button)
 end
 
 local function preload(button)
-    -- The utility header only ever shows the sixth bank; its icons past 12 would read spell keys elsewhere.
-    for page = button.kind == "utility" and 6 or 1, 6 do
-        local entry = db.bindings[(page - 1) * MAX_BUTTONS + button.index]
+    -- The utility header only ever shows the sixth bank, and spell circles only layers 1-5.
+    local first, last = 1, 5
+    if button.kind == "utility" then first, last = 6, 6 end
+    for page = first, last do
+        local entry = db.bindings[bindingKey(page, button.index)]
         button:SetAttribute("binding-type-" .. page, entry and entry.kind)
         for _, kind in ipairs({ "spell", "item", "macro" }) do
             local value
@@ -488,7 +499,7 @@ local function createButton(parent, kind, index)
     button:RegisterForClicks("AnyDown", "AnyUp")
     -- Fix the activation edge per button; a user's ActionButtonUseKeyDown CVar cannot suppress taps.
     button:SetAttribute("useOnKeyDown", true)
-    button:SetAttribute("binding", (kind == "spells" and 0 or UTILITY_FIRST - 1) + index)
+    button:SetAttribute("binding", bindingKey(kind == "spells" and 1 or 6, index))
     skinButton(button, kind == "utility")
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetPoint("TOPLEFT", 6, -6)
@@ -759,7 +770,10 @@ local PAGE_SNIPPET = [[
         button:SetAttribute("spell", button:GetAttribute("binding-spell-" .. page))
         button:SetAttribute("item", button:GetAttribute("binding-item-" .. page))
         button:SetAttribute("macro", button:GetAttribute("binding-macro-" .. page))
-        button:SetAttribute("binding", (page - 1) * 12 + i)
+        -- bindingKey(page, i), restated: secure snippets can't call the addon's functions.
+        local key = (page - 1) * 12 + i
+        if page ~= 6 and i > 12 then key = 90 + (page - 1) * 18 + (i - 12) end
+        button:SetAttribute("binding", key)
     end
 ]]
 local COMBAT_SNIPPET = [[
@@ -864,7 +878,7 @@ local function copySettings(value)
     return result
 end
 local function resetPositions()
-    for i = 1, 12 do db.spells[i] = defaultSpell(i) end
+    for i = 1, MAX_BUTTONS do db.spells[i] = defaultSpell(i) end
     db.utilityLayout = { x = 0.5, y = 44 / UIParent:GetHeight(), size = 52, rows = 1, spacing = 10 }
     for _, key in ipairs({ "interact", "target", "switch", "map" }) do
         local enabled = db.controls[key].enabled
@@ -977,7 +991,7 @@ local function createPanel()
     label(spellsPage, "Editing layer", 16, -10)
     local pageButton = button(spellsPage, "Layer", "", 126, 0, 178, function() editPage = editPage % 5 + 1; apply() end)
     counter(spellsPage, "SpellCount", "Spell buttons", 44, function() return db.count end,
-        function(value) db.count = value end, 1, function() return 12 end)
+        function(value) db.count = value end, 1, function() return MAX_BUTTONS end)
     range(spellsPage, "SelectedSize", "Button size", 96, 44, 140, 4,
         function() return selected and selected.kind == "spells" and configFor(selected).size or nil end,
         function(value) if selected then configFor(selected).size = value end end)

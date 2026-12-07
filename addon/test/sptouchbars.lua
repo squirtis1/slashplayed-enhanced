@@ -941,6 +941,24 @@ check(SPTouchBarsSpell12.shown, "switching back restores assigned slot")
 combat = false; updateDrivers(); event("PLAYER_REGEN_ENABLED")
 SPTouchBarsDB.count = oldCount
 SPTouchBarsDB.bindings[12] = nil; event("DISPLAY_SIZE_CHANGED")
+-- Circles 13-30 take keys 91-180, 18 per layer after the old ones, so circles 1-12 keep theirs.
+SPTouchBarsDB.count = 29
+click(SPTouchBarsEditorSpellCountIncrease); click(SPTouchBarsEditorSpellCountIncrease)
+check(SPTouchBarsDB.count == 30, "the spell button count goes up to 30")
+SPTouchBarsDB.bindings[108] = { kind = "spell", value = 1030 }
+event("DISPLAY_SIZE_CHANGED")
+check(SPTouchBarsSpell30.shown and SPTouchBarsSpell30:GetAttribute("binding") == 108
+      and SPTouchBarsSpell30:GetAttribute("spell") == 1030 and SPTouchBarsSpell13:GetAttribute("binding") == 91
+      and SPTouchBarsSpell12:GetAttribute("binding") == 12, "the 30th spell circle has its own key past the old ones")
+combat = true; updateDrivers(); event("PLAYER_REGEN_DISABLED")
+shift = true; updateDrivers()
+check(not SPTouchBarsSpell30.shown and SPTouchBarsSpell30:GetAttribute("binding") == 126,
+      "circle 30 has its own, empty, Shift-layer key")
+shift = false; updateDrivers()
+check(SPTouchBarsSpell30.shown, "circle 30 returns with the base layer")
+combat = false; updateDrivers(); event("PLAYER_REGEN_ENABLED")
+SPTouchBarsDB.count = oldCount
+SPTouchBarsDB.bindings[108] = nil; event("DISPLAY_SIZE_CHANGED")
 -- Map uses a native world-map toggle, and shares normal move/resize/persistence behavior.
 check(SPTouchBarsMap.shown and SPTouchBarsMap.icon.mask and SPTouchBarsMap.w == 44,
       "map is a full circular touch button near the minimap")
