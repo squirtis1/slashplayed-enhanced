@@ -213,7 +213,8 @@ static void sp_overlay_tick(void) {
         sp_overlay_label.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightSemibold];
         sp_overlay_label.textColor = [UIColor colorWithRed:0.78 green:0.73 blue:0.59 alpha:1];
         sp_overlay_label.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
-        sp_overlay_label.textAlignment = NSTextAlignmentCenter;
+        sp_overlay_label.textAlignment = NSTextAlignmentLeft;
+        sp_overlay_label.numberOfLines = 2;  // fps, GPU, and CPU, then memory and heat: narrower on a phone
         sp_overlay_label.layer.cornerRadius = 5;
         sp_overlay_label.clipsToBounds = YES;
         sp_overlay_label.layer.zPosition = 1300;
@@ -228,7 +229,7 @@ static void sp_overlay_tick(void) {
     if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &count) != KERN_SUCCESS) memset(&vm, 0, sizeof vm);
     double fps = frames / secs;
     int cpu = sp_overlay_cpu();
-    sp_overlay_label.text = [NSString stringWithFormat:@" %.0f fps · GPU %.0f%% %.1f ms · CPU %@ · mem %.1f GB (%.1f free) · heat %s ",
+    sp_overlay_label.text = [NSString stringWithFormat:@" %.0f fps · GPU %.0f%% %.1f ms · CPU %@ \n mem %.1f GB (%.1f free) · heat %s ",
         fps, MIN(100.0, gpu / (secs * 1e7)), frames ? gpu / 1e6 / frames : 0.0,
         cpu < 0 ? @"?" : [NSString stringWithFormat:@"%d%%", cpu],
         vm.phys_footprint / 1073741824.0, os_proc_available_memory() / 1073741824.0, sp_stats_thermal()];
