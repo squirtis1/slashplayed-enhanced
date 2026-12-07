@@ -7,8 +7,10 @@ static SPKeyboardButton *sp_test_keyboard_button(SPInputView *view, NSString *na
 static void sp_test_keyboard(SPInputView *view, SPThumbButton *thumb) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     [defaults removeObjectForKey:sp_keyboard_size_key];
-    NSArray *names = @[@"ctrl", @"shift", @"alt", @"space"];
-    unsigned usages[] = {0xE0, 0xE1, 0xE2, 0x2C};
+    // The first three are modifiers (flagsChanged); Space and Tab, from index 3, are typed keys.
+    NSArray *names = @[@"ctrl", @"shift", @"alt", @"space", @"tab"];
+    unsigned usages[] = {0xE0, 0xE1, 0xE2, 0x2C, 0x2B};
+    NSArray *typed = @[@"", @"", @"", @" ", @"\t"];
     NSUInteger flags[] = {SPControl | SPDevLCtl, SPShift | SPDevLShift, SPOption | SPDevLAlt};
     for (NSString *name in names) {
         [defaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
@@ -30,11 +32,11 @@ static void sp_test_keyboard(SPInputView *view, SPThumbButton *thumb) {
         sp_test_check(!button.hidden && button.highlighted && sp_events.count == 1, @"A keyboard button presses its key without clicking the game.");
         SPEvent *down = sp_events.lastObject;
         sp_test_check(down->keyCode == sp_hid_to_mac[usages[i]], @"Each screen button maps to the intended Mac key.");
-        sp_test_check(i == 3 ? down->type == SPKeyDown && [down->characters isEqual:@" "] : down->type == SPFlagsChanged && sp_mod_flags == flags[i],
-                      @"Modifiers emit flagsChanged; Space emits a spacebar key-down.");
+        sp_test_check(i >= 3 ? down->type == SPKeyDown && [down->characters isEqual:typed[i]] : down->type == SPFlagsChanged && sp_mod_flags == flags[i],
+                      @"Modifiers emit flagsChanged; Space and Tab emit their key-downs.");
         sp_test_send(hold, UITouchPhaseEnded, event);
         sp_test_check(!button.highlighted && sp_mod_flags == 0 && sp_events.count == 2, @"Lifting releases each keyboard key exactly once.");
-        sp_test_check(i != 3 || ((SPEvent *)sp_events.lastObject)->type == SPKeyUp, @"Space lift sends key-up.");
+        sp_test_check(i < 3 || ((SPEvent *)sp_events.lastObject)->type == SPKeyUp, @"Space and Tab lifts send key-ups.");
 
         // The same physical key and overlay may overlap in either order without a premature up.
         [sp_events removeAllObjects];
@@ -42,7 +44,7 @@ static void sp_test_keyboard(SPInputView *view, SPThumbButton *thumb) {
         hold = sp_test_touch(button, button.center); event = sp_test_event(@[hold]);
         sp_test_send(hold, UITouchPhaseBegan, event);
         sp_key_input(usages[i], @" ", @" ", NO, NO);
-        sp_test_check(sp_events.count == 1 && (i == 3 || sp_mod_flags == flags[i]), @"A hardware release cannot release a key still held on screen.");
+        sp_test_check(sp_events.count == 1 && (i >= 3 || sp_mod_flags == flags[i]), @"A hardware release cannot release a key still held on screen.");
         sp_test_send(hold, UITouchPhaseEnded, event);
         sp_test_check(sp_events.count == 2 && sp_mod_flags == 0, @"The last source releases the shared key.");
         [sp_events removeAllObjects];
@@ -50,7 +52,7 @@ static void sp_test_keyboard(SPInputView *view, SPThumbButton *thumb) {
         sp_test_send(hold, UITouchPhaseBegan, event);
         sp_key_input(usages[i], @" ", @" ", YES, NO);
         sp_test_send(hold, UITouchPhaseCancelled, event);
-        sp_test_check(sp_events.count == 1 && (i == 3 || sp_mod_flags == flags[i]), @"Cancelling a screen key preserves a physical hold.");
+        sp_test_check(sp_events.count == 1 && (i >= 3 || sp_mod_flags == flags[i]), @"Cancelling a screen key preserves a physical hold.");
         sp_key_input(usages[i], @" ", @" ", NO, NO);
         sp_test_check(sp_events.count == 2 && sp_mod_flags == 0 && !sp_repeat_key, @"The hardware key-up clears the last hold and any Space repeat.");
     }
@@ -238,7 +240,7 @@ static void sp_test_keyboard_taps(SPInputView *view) {
     [defaults setDouble:152 forKey:sp_keyboard_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
     sp_test_check(space.bounds.size.width == 152 && layout.bounds.size.width == 152, @"The shared size setting scales every key.");
     [defaults removeObjectForKey:sp_keyboard_size_key];
-    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"space", @"menu", @"layout", @"chat"]) {
+    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"tab", @"space", @"menu", @"layout", @"chat"]) {
         [defaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_position", name]];
         [defaults setBool:NO forKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
     }

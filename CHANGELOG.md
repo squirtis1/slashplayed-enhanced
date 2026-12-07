@@ -27,6 +27,8 @@ All notable changes to Slashplayed are documented here. The format is based on
 - Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as
   Bagnon does, and OneForAll and Forever Simple Range (range to your target, and on nameplates once
   turned on in /frange) for Forever.
+- A Tab keyboard button (Settings > Controls > Keyboard Buttons), like Ctrl and Alt: tap it to
+  cycle targets, hold it to keep Tab down, and drag it to move it. It starts hidden.
 - A Look Speed setting, 0.5× to 8×, for turning the camera with a finger, which now turns twice as
   fast by default.
 - High Frame Rate in Settings > Display, on a ProMotion iPhone: the game can run at up to 120 fps

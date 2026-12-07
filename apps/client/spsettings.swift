@@ -54,7 +54,8 @@ private let joystickSizeRange = 100.0...260.0
 // Optional keyboard overlays use the same literals and size limits as spkeys.m. Tap keys (Menu, Layout, Chat) start
 // shown when their key was never written; the held keys start hidden.
 private let keyboardButtons = [(name: "ctrl", label: "Ctrl"), (name: "shift", label: "Shift"),
-                               (name: "alt", label: "Alt"), (name: "space", label: "Space"),
+                               (name: "alt", label: "Alt"), (name: "tab", label: "Tab"),
+                               (name: "space", label: "Space"),
                                (name: "menu", label: "Menu"), (name: "layout", label: "Layout"),
                                (name: "chat", label: "Chat")]
 private let keyboardTapKeys: Set<String> = ["menu", "layout", "chat"]

@@ -309,7 +309,7 @@ static void sp_test_pencil(SPInputView *view, SPThumbButton *thumb) {
 }
 - (void)finish:(NSString *)error inView:(SPInputView *)view {
         if (!error) {
-            for (NSString *name in @[@"ctrl", @"shift", @"alt", @"space"])
+            for (NSString *name in @[@"ctrl", @"shift", @"alt", @"tab", @"space"])
                 [NSUserDefaults.standardUserDefaults setBool:YES forKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
             [view setNeedsLayout]; [view layoutIfNeeded];
         }

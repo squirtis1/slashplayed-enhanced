@@ -293,7 +293,8 @@ static void sp_key(UIKey *key, BOOL down) {
 }
 
 static void sp_touch_key(unsigned usage, BOOL down) {
-    sp_key_input(usage, usage == 0x2C ? @" " : @"", usage == 0x2C ? @" " : @"", down, YES);
+    NSString *chars = usage == 0x2C ? @" " : usage == 0x2B ? @"\t" : @"";  // Space and Tab type a character
+    sp_key_input(usage, chars, chars, down, YES);
 }
 
 static void sp_key_repeats(void) {
@@ -755,6 +756,7 @@ static double sp_chord_window(void) {
         [[SPKeyboardButton alloc] initWithName:@"ctrl" label:@"Ctrl" usage:0xE0 position:CGPointMake(0.32, 1)],
         [[SPKeyboardButton alloc] initWithName:@"shift" label:@"Shift" usage:0xE1 position:CGPointMake(0.44, 1)],
         [[SPKeyboardButton alloc] initWithName:@"alt" label:@"Alt" usage:0xE2 position:CGPointMake(0.56, 1)],
+        [[SPKeyboardButton alloc] initWithName:@"tab" label:@"Tab" usage:0x2B position:CGPointMake(0.2, 1)],
         [[SPKeyboardButton alloc] initWithName:@"space" label:@"Space" usage:0x2C position:CGPointMake(1, 1)],
         // Tap keys, top center where the game's own frames leave room: Esc opens the game menu, and
         // Ctrl+Shift+Alt+F12 is the binding SPTouchBars sets for its layout editor (/sptouch).

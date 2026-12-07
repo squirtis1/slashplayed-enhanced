@@ -53,7 +53,7 @@ middle click remain available.
 
 ### Keyboard buttons
 
-In **Settings > Controls > Keyboard Buttons**, turn **Ctrl**, **Shift**, **Alt**, and **Space** on or off
+In **Settings > Controls > Keyboard Buttons**, turn **Ctrl**, **Shift**, **Alt**, **Tab**, and **Space** on or off
 individually. They start hidden. Hold a modifier square while clicking with a finger or Apple Pencil,
 using **R**, or pressing another key. Releasing the square releases that modifier. You can hold more
 than one modifier together, and the buttons also work alongside a physical keyboard.
