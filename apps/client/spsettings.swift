@@ -65,8 +65,8 @@ private let keyboardSizeRange = 44.0...152.0
 // spevent.m multiplies a finger's mouselook drag by this; 2 (double the original speed) when unset.
 private let lookSpeedKey = "sp_look_speed"
 private let lookSpeedDefault = 2.0
-private let lookSpeedRange = 0.5...4.0
-// spstats.m's one-line performance overlay at the top of the game; on when unset.
+private let lookSpeedRange = 0.5...8.0
+// spstats.m's two-line performance overlay at the top of the game; on when unset.
 private let perfOverlayKey = "sp_perf_overlay"
 // High Frame Rate: the screen's own rate (120 on ProMotion) instead of 60 (spframerate.h). Unset, on for an iPad
 // (always uncapped) and off for an iPhone; the shims read it when the game loads.

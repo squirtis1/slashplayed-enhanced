@@ -374,7 +374,7 @@ static void sp_mouse_moved_to(CGPoint p, NSUInteger type, BOOL raw) { sp_mouse_m
 static CGFloat sp_look_speed(void) {
     id saved = [NSUserDefaults.standardUserDefaults objectForKey:@"sp_look_speed"];
     double v = [saved isKindOfClass:NSNumber.class] ? [saved doubleValue] : 2;
-    return isfinite(v) ? MAX(0.5, MIN(4, v)) : 2;
+    return isfinite(v) ? MAX(0.5, MIN(8, v)) : 2;  // the slider's 0.5 to 8
 }
 
 static void sp_raw_moved(float dx, float dy) {

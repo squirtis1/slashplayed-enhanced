@@ -26,7 +26,8 @@ All notable changes to Slashplayed are documented here. The format is based on
   import code, a macro), and Cmd+C copies to it.
 - Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as
   Bagnon does, and OneForAll for Forever.
-- A Look Speed setting for turning the camera with a finger, which now turns twice as fast.
+- A Look Speed setting, 0.5× to 8×, for turning the camera with a finger, which now turns twice as
+  fast by default.
 - High Frame Rate in Settings > Display, on a ProMotion iPhone: the game can run at up to 120 fps
   instead of 60 (raise its own frame-rate limit too). Off by default, since it runs hotter; an iPad
   keeps its uncapped 120.
