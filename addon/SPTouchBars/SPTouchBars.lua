@@ -96,6 +96,7 @@ local function loadSettings()
         end
         style.outlineAlpha = number(style.outlineAlpha, 1, 0, 1)
         style.glow = number(style.glow, 1, 0, 1)
+        style.iconAlpha = number(style.iconAlpha, 1, 0, 1)
         if type(style.outlineColor) == "table" then
             for _, key in ipairs({ "r", "g", "b" }) do
                 style.outlineColor[key] = number(style.outlineColor[key], 0.65, 0, 1)
@@ -214,7 +215,8 @@ local function updateButton(button)
     local spell, item, texture = content(entry)
     if readable(texture) then
         button.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
-        button.icon:SetAlpha(texture and 1 or 0)
+        button.hasIcon = texture and true or false
+        button.icon:SetAlpha(texture and db.appearance[button.kind == "utility" and "utility" or "spells"].iconAlpha or 0)
     end
     local usable, mana, range = true, false, nil
     if spell then
@@ -358,6 +360,10 @@ local function paintButton(button)
         glow:SetVertexColor(r, g, b, (0.025 + i * 0.02) * intensity * alpha * style.glow)
     end
     if button.translucent then button.face:SetVertexColor(0.2, 0.48, 0.52, 0.12) end
+    -- Icon opacity is a texture alpha, so the slider stays live in combat; empty slots stay clear.
+    if (button.kind == "spells" or button.kind == "utility") and button.icon then
+        button.icon:SetAlpha(button.hasIcon == false and 0 or style.iconAlpha)
+    end
     if button.arrowGlyph then
         -- Keep the glyph legible independently of the translucent shell.
         local ar, ag, ab = 0.82, 0.93, 0.94
@@ -1038,7 +1044,7 @@ local function createPanel()
         function() return db.zoom.width end, function(value) db.zoom.width = value end)
     button(controlsPage, "ControlAppearance", "Border & glow", 16, 372, 288, function() navigate("appearance") end)
     label(controlsPage, "Tap a name to select, or toggle On / Off.\nDrag the selected control, or the zoom\nslider, in the game.", 16, -420)
-    local appearance = page("Appearance", 368)
+    local appearance = page("Appearance", 436)
     button(appearance, "AppearanceBack", "< Back to layout", 16, 0, 288, function() navigate("layout") end)
     local appearanceLabel = label(appearance, "", 16, -52)
     local colorButton = button(appearance, "Color", "Outline colour", 16, 76, 288, function()
@@ -1049,12 +1055,16 @@ local function createPanel()
     local function style() return db.appearance[group == "utility" and "utility" or "spells"] end
     range(appearance, "Outline", "Outline opacity", 128, 0, 100, 1,
         function() return style().outlineAlpha * 100 end, function(value) style().outlineAlpha = value / 100 end, "%")
-    range(appearance, "Glow", "Glow strength", 196, 0, 100, 1,
+    range(appearance, "Icon", "Icon opacity", 196, 0, 100, 1,
+        function() return style().iconAlpha * 100 end, function(value) style().iconAlpha = value / 100 end, "%")
+    range(appearance, "Glow", "Glow strength", 264, 0, 100, 1,
         function() return style().glow * 100 end, function(value) style().glow = value / 100 end, "%")
-    button(appearance, "ResetAppearance", "Reset this appearance", 16, 272, 288, function()
-        local config = style(); config.outlineColor, config.outlineAlpha, config.glow = nil, 1, 1; apply()
+    button(appearance, "ResetAppearance", "Reset this appearance", 16, 340, 288, function()
+        local config = style()
+        config.outlineColor, config.outlineAlpha, config.glow, config.iconAlpha = nil, 1, 1, 1
+        apply()
     end)
-    label(appearance, "Spell and utility styles are independent.\nIcons stay visible at 0% outline opacity.", 16, -320)
+    label(appearance, "Spell and utility styles are independent.\nOutline and icon opacity are separate.", 16, -388)
     local visibility = page("Visibility", 200)
     button(visibility, "VisibilityBack", "< Back to layout", 16, 0, 288, function() navigate("layout") end)
     local function visibleGroup() return db.visibility[group == "utility" and "utility" or "spells"] end
@@ -1229,7 +1239,7 @@ local function createSettings()
         swatch:SetPoint("RIGHT", -12, 0)
         control(page, "Reset appearance", 250, -150, 220, function()
             local style = db.appearance[group]
-            style.outlineColor, style.outlineAlpha, style.glow = nil, 1, 1
+            style.outlineColor, style.outlineAlpha, style.glow, style.iconAlpha = nil, 1, 1, 1
             selectionVisuals(); refreshSettings()
         end)
         local updates = {}
@@ -1256,11 +1266,12 @@ local function createSettings()
             end
         end
         slider("outlineAlpha", "Outline opacity", -220, "OutlineOpacity")
-        slider("glow", "Glow intensity", -310, "Glow")
-        label(page, "Opacity changes the outline; glow controls the halo strength.\n"
-            .. "Icons stay visible at 0%. Press and selection feedback remain available.\n"
+        slider("iconAlpha", "Icon opacity", -300, "IconOpacity")
+        slider("glow", "Glow intensity", -380, "Glow")
+        label(page, "Outline opacity changes the ring; icon opacity fades the spell art;\n"
+            .. "glow controls the halo. Press and selection feedback remain available.\n"
             .. "Hidden slots keep their positions and assignments.\n"
-            .. "Edit layout reveals the configured slots, even when the bar is off.", 20, -410)
+            .. "Edit layout reveals the configured slots, even when the bar is off.", 20, -470)
         styleRefreshers[#styleRefreshers + 1] = function()
             enabled:SetText(db.visibility[group].enabled and "Bar: on" or "Bar: off")
             empty:SetText(db.visibility[group].hideEmpty and "Hide empty: on" or "Hide empty: off")

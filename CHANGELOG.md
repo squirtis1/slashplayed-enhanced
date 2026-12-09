@@ -27,7 +27,10 @@ All notable changes to Slashplayed are documented here. The format is based on
 - Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as
   Bagnon does, and OneForAll for Forever. Layer-Swap (/ls) downloads for Forever, Classic Era, and
   Anniversary: one click swaps your layer, and it hosts swaps for other players until you turn
-  Host off.
+  Host off. BetterSwingTimer downloads for Forever, restyling the game's own swing timer.
+- Icon opacity for spell circles and the utility bar, next to Outline opacity in the layout
+  editor's Border & glow page and the Spell buttons and Utility bar settings pages: fade the spell
+  art without touching the outline.
 - A Tab keyboard button (Settings > Controls > Keyboard Buttons), like Ctrl and Alt: tap it for
   whatever Tab is bound to in the game, hold it to keep Tab down, and drag it to move it. It
   starts hidden.

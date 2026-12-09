@@ -174,6 +174,13 @@ static NSArray<NSDictionary *> *sp_default_addons(void) {
           @"url": @"https://edge.forgecdn.net/files/10108/681/LayerSwap-1.14.75.zip",
           @"sha256": @"fce733ebd7dd018ad1b9fa8ad3a155eea9745342b0f0323bd9ed6c304ab8cc67",
           @"names": @[@"LayerSwap"], @"flavors": @[@"classic_era", @"anniversary", @"forever"]},
+        // CurseForge file 10116096 (BetterSwingTimer v0.1.30-forever, by MrGank): Forever only, a
+        // visual layer over Forever's native swing timer. All rights reserved, so each device fetches
+        // the author's file from CurseForge.
+        @{@"label": @"BetterSwingTimer", @"file": @"BetterSwingTimer-v0.1.30-forever.zip",
+          @"url": @"https://edge.forgecdn.net/files/10116/96/BetterSwingTimer-v0.1.30-forever.zip",
+          @"sha256": @"017713682e3efa1e9bcc7fd854ce78cdc0513a9517c91dc38468806120686c25",
+          @"names": @[@"BetterSwingTimer"], @"flavors": @[@"forever"]},
     ];
 }
 

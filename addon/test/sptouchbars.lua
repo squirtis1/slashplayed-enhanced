@@ -881,6 +881,15 @@ event("PLAYER_LOGOUT"); dofile(path); event("PLAYER_LOGIN")
 check(SPTouchBarsDB.appearance.spells.outlineColor.r == 1 and SPTouchBarsDB.appearance.spells.outlineAlpha == 0.5, "outline RGB and opacity survive reload")
 click(control("Reset appearance"))
 check(SPTouchBarsDB.appearance.spells.outlineColor == nil and SPTouchBarsDB.appearance.spells.outlineAlpha == 1, "appearance reset restores defaults")
+-- Icon opacity fades the spell art separately from the outline, persists, and resets.
+SPTouchBarsSpellsIconOpacity:SetValue(40)
+check(SPTouchBarsDB.appearance.spells.iconAlpha == 0.4 and SPTouchBarsSpell1.icon.alpha == 0.4
+      and SPTouchBarsSpell1.rim.color[4] == 1 and SPTouchBarsUtility1.icon.alpha ~= 0.4,
+      "icon opacity fades spell icons only, leaving outlines and utility alone")
+event("PLAYER_LOGOUT"); dofile(path); event("PLAYER_LOGIN")
+check(SPTouchBarsDB.appearance.spells.iconAlpha == 0.4 and SPTouchBarsSpell1.icon.alpha == 0.4, "icon opacity survives reload")
+click(control("Reset appearance"))
+check(SPTouchBarsDB.appearance.spells.iconAlpha == 1 and SPTouchBarsSpell1.icon.alpha == 1, "appearance reset restores icon opacity")
 -- Appearance groups must not share state or textures.
 local utilityPage, spellPage = "SPTouchBarsUtilityOptions", "SPTouchBarsSpellsOptions"
 local function option(text, parent) return control(text, nil, parent) end
