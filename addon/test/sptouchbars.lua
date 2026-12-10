@@ -132,6 +132,7 @@ function Frame:SetValue(value)
     if changed then invoke(self, "OnValueChanged", value) end
 end
 function Frame:GetValue() return self.value end
+function Frame:SetAlpha(value) self.alpha = value end -- not protected: allowed in combat
 function Frame:Click(button, down) invoke(self, "OnClick", button or "LeftButton", down or false) end
 function Frame:GetParent() return self.parent end
 function Frame:SetParent(parent) guarded(self); self.parent = parent end
@@ -890,6 +891,15 @@ event("PLAYER_LOGOUT"); dofile(path); event("PLAYER_LOGIN")
 check(SPTouchBarsDB.appearance.spells.iconAlpha == 0.4 and SPTouchBarsSpell1.icon.alpha == 0.4, "icon opacity survives reload")
 click(control("Reset appearance"))
 check(SPTouchBarsDB.appearance.spells.iconAlpha == 1 and SPTouchBarsSpell1.icon.alpha == 1, "appearance reset restores icon opacity")
+-- Button opacity fades whole spell buttons plus Interact and Target, in combat too, not utility.
+combat = true; updateDrivers(); event("PLAYER_REGEN_DISABLED")
+SPTouchBarsSpellsButtonOpacity:SetValue(30)
+check(SPTouchBarsDB.appearance.spells.buttonAlpha == 0.3 and SPTouchBarsSpell1.alpha == 0.3
+      and SPTouchBarsInteract.alpha == 0.3 and SPTouchBarsTarget.alpha == 0.3 and SPTouchBarsUtility1.alpha ~= 0.3,
+      "button opacity makes spell, Interact, and Target buttons see-through in combat")
+combat = false; updateDrivers(); event("PLAYER_REGEN_ENABLED")
+click(control("Reset appearance"))
+check(SPTouchBarsDB.appearance.spells.buttonAlpha == 1 and SPTouchBarsSpell1.alpha == 1, "appearance reset restores button opacity")
 -- Appearance groups must not share state or textures.
 local utilityPage, spellPage = "SPTouchBarsUtilityOptions", "SPTouchBarsSpellsOptions"
 local function option(text, parent) return control(text, nil, parent) end

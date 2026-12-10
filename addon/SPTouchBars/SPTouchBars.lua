@@ -97,6 +97,7 @@ local function loadSettings()
         style.outlineAlpha = number(style.outlineAlpha, 1, 0, 1)
         style.glow = number(style.glow, 1, 0, 1)
         style.iconAlpha = number(style.iconAlpha, 1, 0, 1)
+        style.buttonAlpha = number(style.buttonAlpha, 1, 0, 1)
         if type(style.outlineColor) == "table" then
             for _, key in ipairs({ "r", "g", "b" }) do
                 style.outlineColor[key] = number(style.outlineColor[key], 0.65, 0, 1)
@@ -361,8 +362,16 @@ local function paintButton(button)
     end
     if button.translucent then button.face:SetVertexColor(0.2, 0.48, 0.52, 0.12) end
     -- Icon opacity is a texture alpha, so the slider stays live in combat; empty slots stay clear.
-    if (button.kind == "spells" or button.kind == "utility") and button.icon then
+    local faded = button.kind == "spells" or button.kind == "utility"
+        or button.kind == "controls" and (button.index == "interact" or button.index == "target")
+    if faded and button.icon then
         button.icon:SetAlpha(button.hasIcon == false and 0 or style.iconAlpha)
+    end
+    -- Button opacity makes the whole button see-through (face, ring, icon, text). Frame alpha is
+    -- not a protected change, so it updates in combat; Edit layout keeps at least half so a fully
+    -- transparent button can still be found and moved.
+    if faded then
+        button:SetAlpha(editing and not previewing and math.max(style.buttonAlpha, 0.5) or style.buttonAlpha)
     end
     if button.arrowGlyph then
         -- Keep the glyph legible independently of the translucent shell.
@@ -1044,7 +1053,7 @@ local function createPanel()
         function() return db.zoom.width end, function(value) db.zoom.width = value end)
     button(controlsPage, "ControlAppearance", "Border & glow", 16, 372, 288, function() navigate("appearance") end)
     label(controlsPage, "Tap a name to select, or toggle On / Off.\nDrag the selected control, or the zoom\nslider, in the game.", 16, -420)
-    local appearance = page("Appearance", 436)
+    local appearance = page("Appearance", 504)
     button(appearance, "AppearanceBack", "< Back to layout", 16, 0, 288, function() navigate("layout") end)
     local appearanceLabel = label(appearance, "", 16, -52)
     local colorButton = button(appearance, "Color", "Outline colour", 16, 76, 288, function()
@@ -1057,14 +1066,16 @@ local function createPanel()
         function() return style().outlineAlpha * 100 end, function(value) style().outlineAlpha = value / 100 end, "%")
     range(appearance, "Icon", "Icon opacity", 196, 0, 100, 1,
         function() return style().iconAlpha * 100 end, function(value) style().iconAlpha = value / 100 end, "%")
-    range(appearance, "Glow", "Glow strength", 264, 0, 100, 1,
+    range(appearance, "Button", "Button opacity", 264, 0, 100, 1,
+        function() return style().buttonAlpha * 100 end, function(value) style().buttonAlpha = value / 100 end, "%")
+    range(appearance, "Glow", "Glow strength", 332, 0, 100, 1,
         function() return style().glow * 100 end, function(value) style().glow = value / 100 end, "%")
-    button(appearance, "ResetAppearance", "Reset this appearance", 16, 340, 288, function()
+    button(appearance, "ResetAppearance", "Reset this appearance", 16, 408, 288, function()
         local config = style()
-        config.outlineColor, config.outlineAlpha, config.glow, config.iconAlpha = nil, 1, 1, 1
+        config.outlineColor, config.outlineAlpha, config.glow, config.iconAlpha, config.buttonAlpha = nil, 1, 1, 1, 1
         apply()
     end)
-    label(appearance, "Spell and utility styles are independent.\nOutline and icon opacity are separate.", 16, -388)
+    label(appearance, "Button opacity makes the whole button see-through.\nSpell buttons' setting also covers Interact and Target.", 16, -456)
     local visibility = page("Visibility", 200)
     button(visibility, "VisibilityBack", "< Back to layout", 16, 0, 288, function() navigate("layout") end)
     local function visibleGroup() return db.visibility[group == "utility" and "utility" or "spells"] end
@@ -1239,7 +1250,7 @@ local function createSettings()
         swatch:SetPoint("RIGHT", -12, 0)
         control(page, "Reset appearance", 250, -150, 220, function()
             local style = db.appearance[group]
-            style.outlineColor, style.outlineAlpha, style.glow, style.iconAlpha = nil, 1, 1, 1
+            style.outlineColor, style.outlineAlpha, style.glow, style.iconAlpha, style.buttonAlpha = nil, 1, 1, 1, 1
             selectionVisuals(); refreshSettings()
         end)
         local updates = {}
@@ -1265,13 +1276,15 @@ local function createSettings()
                 syncing = true; widget:SetValue(value); syncing = false
             end
         end
-        slider("outlineAlpha", "Outline opacity", -220, "OutlineOpacity")
-        slider("iconAlpha", "Icon opacity", -300, "IconOpacity")
-        slider("glow", "Glow intensity", -380, "Glow")
-        label(page, "Outline opacity changes the ring; icon opacity fades the spell art;\n"
-            .. "glow controls the halo. Press and selection feedback remain available.\n"
+        slider("outlineAlpha", "Outline opacity", -210, "OutlineOpacity")
+        slider("iconAlpha", "Icon opacity", -280, "IconOpacity")
+        slider("buttonAlpha", "Button opacity (see-through)", -350, "ButtonOpacity")
+        slider("glow", "Glow intensity", -420, "Glow")
+        label(page, (group == "spells" and "Button opacity fades whole buttons, Interact and Target included.\n"
+                or "Button opacity fades whole buttons so the game shows through.\n")
+            .. "Outline opacity changes the ring; icon opacity fades the spell art.\n"
             .. "Hidden slots keep their positions and assignments.\n"
-            .. "Edit layout reveals the configured slots, even when the bar is off.", 20, -470)
+            .. "Edit layout reveals the configured slots, even when the bar is off.", 20, -500)
         styleRefreshers[#styleRefreshers + 1] = function()
             enabled:SetText(db.visibility[group].enabled and "Bar: on" or "Bar: off")
             empty:SetText(db.visibility[group].hideEmpty and "Hide empty: on" or "Hide empty: off")
