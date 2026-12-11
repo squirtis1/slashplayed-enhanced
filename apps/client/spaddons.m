@@ -2,24 +2,58 @@
 #include <CommonCrypto/CommonDigest.h>
 #include <zlib.h>
 
-// Ceilings, sized with headroom over the largest pinned package (RestedXP Guides: a 24 MB ZIP, 134 MB
-// unpacked, over 1,500 files; HealBot's largest file is 2.3 MB). The whole archive must match its pinned
-// digest before any of this is read, so they bound work and memory, not trust.
-static const NSUInteger sp_zip_max = 48 * 1024 * 1024, sp_unpacked_max = 192 * 1024 * 1024, sp_file_max = 8 * 1024 * 1024;
 
-static BOOL matches(NSData *data, NSString *sha) {
-    if (!data || data.length > sp_zip_max) return NO;
+// Ceilings, sized with headroom over the largest pinned package (OpenMap's Forever build: a 226 MB ZIP,
+// 589 MB unpacked, 3,751 files, its largest 5.6 MB). The whole archive must match its pinned digest
+// before any of this is read, so they bound work, not trust. Memory stays near one file's size: the ZIP
+// is read mapped, and each entry is inflated, checked, and dropped on its own (the old installer held
+// every unpacked file at once, which a 589 MB package can't afford on a phone).
+static const NSUInteger sp_zip_max = 512 * 1024 * 1024, sp_unpacked_max = 1024 * 1024 * 1024,
+                        sp_file_max = 16 * 1024 * 1024, sp_entries_max = 16384;
+
+static NSString *sha256_hex(NSData *data) {
+    CC_SHA256_CTX ctx;
+    CC_SHA256_Init(&ctx);
+    // In slices: CC_LONG is 32-bit, and a mapped file is read page by page as it's hashed.
+    for (NSUInteger at = 0; at < data.length; at += 1 << 26)
+        CC_SHA256_Update(&ctx, (const uint8_t *)data.bytes + at, (CC_LONG)MIN((NSUInteger)1 << 26, data.length - at));
     uint8_t digest[CC_SHA256_DIGEST_LENGTH];
-    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    CC_SHA256_Final(digest, &ctx);
     NSMutableString *hex = [NSMutableString string];
     for (NSUInteger i = 0; i < sizeof digest; i++) [hex appendFormat:@"%02x", digest[i]];
-    return [hex isEqual:sha];
+    return hex;
+}
+
+static BOOL matches(NSData *data, NSString *sha) {
+    return data && data.length <= sp_zip_max && [sha256_hex(data) isEqual:sha];
+}
+
+// One file of the archive, from its central directory entry, with where its data starts.
+@interface SPZipEntry : NSObject {
+@public
+    NSString *file;
+    NSUInteger start, packed, plain, method;
+    uint32_t crc;
+}
+@end
+@implementation SPZipEntry
+@end
+
+// A folder's TOC: <name>/<name>.toc, or a flavor's own, <name>/<name>_Forever.toc or <name>/<name>-Classic.toc
+// (Questie's QuestieTrace ships only those).
+static BOOL is_toc(NSString *file, NSString *name) {
+    NSString *prefix = [name stringByAppendingString:@"/"];
+    if (![file hasPrefix:prefix] || ![file hasSuffix:@".toc"]) return NO;
+    NSString *leaf = [file substringFromIndex:prefix.length];
+    if ([leaf containsString:@"/"] || ![leaf hasPrefix:name]) return NO;
+    NSString *rest = [leaf substringWithRange:NSMakeRange(name.length, leaf.length - name.length - 4)];
+    return !rest.length || [rest hasPrefix:@"_"] || [rest hasPrefix:@"-"];
 }
 
 // The publisher's ZIP uses deflate and data descriptors, so sizes come from the central directory,
 // rather than the local headers. No ZIP64, encryption, links, or paths outside the named addon folders.
-// Bounds and total output are capped even though the whole archive must match a pinned digest first.
-static NSDictionary<NSString *, NSData *> *unpack(NSData *zip, NSArray<NSString *> *names) {
+// This reads the directory only; inflate_entry reads each file's bytes.
+static NSArray<SPZipEntry *> *zip_entries(NSData *zip, NSArray<NSString *> *names) {
     const uint8_t *p = zip.bytes;
     NSUInteger size = zip.length;
     if (size < 22) return nil;
@@ -35,12 +69,14 @@ static NSDictionary<NSString *, NSData *> *unpack(NSData *zip, NSArray<NSString 
     }
     NSUInteger count = le(end + 10, 2), at = le(end + 16, 4), length = le(end + 12, 4);
     if (le(end + 4, 2) || le(end + 6, 2) || le(end + 8, 2) != count ||
-        count == 0 || count > 4096 || at > end || length != end - at) return nil;
-    NSMutableDictionary<NSString *, NSData *> *files = [NSMutableDictionary dictionary];
+        count == 0 || count > sp_entries_max || at > end || length != end - at) return nil;
+    NSMutableArray<SPZipEntry *> *entries = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
     NSUInteger total = 0;
     for (NSUInteger i = 0; i < count; i++) {
         if (at > end || end - at < 46 || le(at, 4) != 0x02014b50) return nil;
-        NSUInteger flags = le(at + 8, 2), method = le(at + 10, 2), crc = le(at + 16, 4);
+        NSUInteger flags = le(at + 8, 2), method = le(at + 10, 2);
+        uint32_t crc = le(at + 16, 4);
         NSUInteger packed = le(at + 20, 4), plain = le(at + 24, 4), n = le(at + 28, 2);
         NSUInteger next = at + 46 + n + le(at + 30, 2) + le(at + 32, 2), local = le(at + 42, 4);
         // Bits 1–2 are deflate compression hints, bit 3 a data descriptor, and bit 11 UTF-8 names.
@@ -56,59 +92,109 @@ static NSDictionary<NSString *, NSData *> *unpack(NSData *zip, NSArray<NSString 
         for (NSString *part in parts) if (!part.length || [part isEqual:@"."] || [part isEqual:@".."]) return nil;
         if (directory) continue;
         total += plain;
-        if (total > sp_unpacked_max || plain > sp_file_max || files[file] ||
+        if (total > sp_unpacked_max || plain > sp_file_max || [seen containsObject:file] ||
             local > size || size - local < 30 || le(local, 4) != 0x04034b50) return nil;
         NSUInteger start = local + 30 + le(local + 26, 2) + le(local + 28, 2);
-        if (start > size || packed > size - start) return nil;
-        NSMutableData *out = [NSMutableData dataWithLength:MAX(plain, 1)];
-        if (method == 0) {
-            if (packed != plain) return nil;
-            if (plain) memcpy(out.mutableBytes, p + start, plain);
-        } else {
-            z_stream z = {0};
-            if (inflateInit2(&z, -MAX_WBITS) != Z_OK) return nil;
-            z.next_in = (Bytef *)p + start; z.avail_in = (uInt)packed;
-            z.next_out = out.mutableBytes; z.avail_out = (uInt)out.length;
-            int status = inflate(&z, Z_FINISH);
-            BOOL valid = status == Z_STREAM_END && z.total_out == plain && z.total_in == packed;
-            inflateEnd(&z);
-            if (!valid) return nil;
-        }
-        out.length = plain;
-        if (crc32(0, out.bytes, (uInt)out.length) != crc) return nil;
-        files[file] = out;
+        if (start > size || packed > size - start || (method == 0 && packed != plain)) return nil;
+        [seen addObject:file];
+        SPZipEntry *e = [SPZipEntry new];
+        e->file = file; e->start = start; e->packed = packed; e->plain = plain; e->method = method; e->crc = crc;
+        [entries addObject:e];
     }
     if (at != end) return nil;
-    for (NSString *name in names)
-        if (!files[[NSString stringWithFormat:@"%@/%@.toc", name, name]]) return nil;
-    return files;
+    for (NSString *name in names) {
+        BOOL toc = NO;
+        for (SPZipEntry *e in entries) if (is_toc(e->file, name)) { toc = YES; break; }
+        if (!toc) return nil;
+    }
+    return [entries sortedArrayUsingComparator:^NSComparisonResult(SPZipEntry *a, SPZipEntry *b) {
+        return [a->file compare:b->file];
+    }];
+}
+
+// One entry's bytes, inflated and checked against its size and CRC; nil when they don't match.
+static NSData *inflate_entry(NSData *zip, SPZipEntry *e) {
+    const uint8_t *p = zip.bytes;
+    NSMutableData *out = [NSMutableData dataWithLength:MAX(e->plain, 1)];
+    if (e->method == 0) {
+        if (e->plain) memcpy(out.mutableBytes, p + e->start, e->plain);
+    } else {
+        z_stream z = {0};
+        if (inflateInit2(&z, -MAX_WBITS) != Z_OK) return nil;
+        z.next_in = (Bytef *)p + e->start; z.avail_in = (uInt)e->packed;
+        z.next_out = out.mutableBytes; z.avail_out = (uInt)out.length;
+        int status = inflate(&z, Z_FINISH);
+        BOOL valid = status == Z_STREAM_END && z.total_out == e->plain && z.total_in == e->packed;
+        inflateEnd(&z);
+        if (!valid) return nil;
+    }
+    out.length = e->plain;
+    if (crc32(0, out.bytes, (uInt)out.length) != e->crc) return nil;
+    return out;
+}
+
+// What a finished install left: the package's digest and size, then each file's size and path. A launch
+// whose cache and files still match it touches nothing else, so OpenMap's 589 MB aren't reread and
+// inflated every start; a missing or resized file, or a changed cache, falls back to the full check.
+static NSString *install_record(NSString *sha, NSUInteger zipSize, NSArray<SPZipEntry *> *entries) {
+    NSMutableString *s = [NSMutableString stringWithFormat:@"%@\n%lu\n", sha, (unsigned long)zipSize];
+    for (SPZipEntry *e in entries) [s appendFormat:@"%lu\t%@\n", (unsigned long)e->plain, e->file];
+    return s;
+}
+
+static BOOL still_installed(NSString *record, NSString *cache, NSString *sha, NSString *root) {
+    NSString *saved = [NSString stringWithContentsOfFile:record encoding:NSUTF8StringEncoding error:nil];
+    NSArray<NSString *> *lines = [saved componentsSeparatedByString:@"\n"];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    if (lines.count < 3 || ![lines[0] isEqual:sha]) return NO;
+    if ([[fm attributesOfItemAtPath:cache error:nil] fileSize] != (unsigned long long)lines[1].longLongValue) return NO;
+    for (NSUInteger i = 2; i < lines.count; i++) {
+        if (!lines[i].length) continue;
+        NSArray<NSString *> *f = [lines[i] componentsSeparatedByString:@"\t"];
+        if (f.count != 2) return NO;
+        NSDictionary *a = [fm attributesOfItemAtPath:[root stringByAppendingPathComponent:f[1]] error:nil];
+        if (![a[NSFileType] isEqual:NSFileTypeRegular] || a.fileSize != (unsigned long long)f[0].longLongValue) return NO;
+    }
+    return YES;
 }
 
 // One package: `label` names it in the launcher's log.
 static BOOL install_package(NSString *label, NSString *cache, NSString *game, NSURL *url, NSString *sha256,
                             NSArray<NSString *> *names, SPFetch fetch, NSString **line) {
     NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *root = [game.stringByResolvingSymlinksInPath stringByAppendingPathComponent:@"Interface/AddOns"];
+    // One record per game: the caches are shared, and Questie's one ZIP installs into four games.
+    NSString *record = [cache stringByAppendingFormat:@".%@.installed", game.lastPathComponent];
+    if (still_installed(record, cache, sha256, root)) {
+        *line = [NSString stringWithFormat:@"addons: %@ cached, up to date", label];
+        return YES;
+    }
     NSString *problem = nil;
-    NSData *zip = [NSData dataWithContentsOfFile:cache];
+    NSData *zip = [NSData dataWithContentsOfFile:cache options:NSDataReadingMappedIfSafe error:nil];
     BOOL downloaded = !matches(zip, sha256);
     if (downloaded) zip = fetch(url, NSMakeRange(0, 0), &problem);
     if (!matches(zip, sha256)) {
         *line = [NSString stringWithFormat:@"addons: %@ unavailable (%@); will retry next launch", label, problem ?: @"package checksum mismatch"];
         return NO;
     }
-    NSDictionary<NSString *, NSData *> *files = unpack(zip, names);
-    if (!files) { *line = [NSString stringWithFormat:@"addons: %@ package is invalid", label]; return NO; }
+    NSArray<SPZipEntry *> *entries = zip_entries(zip, names);
+    BOOL whole = entries != nil;
+    // Every file is checked before any is written, so a bad package leaves the game as it was. One at a
+    // time: each is inflated, checked, and dropped.
+    for (SPZipEntry *e in entries) @autoreleasepool { if (!inflate_entry(zip, e)) { whole = NO; break; } }
+    if (!whole) { *line = [NSString stringWithFormat:@"addons: %@ package is invalid", label]; return NO; }
     if (downloaded) {
         [fm createDirectoryAtPath:cache.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
         if (![zip writeToFile:cache atomically:YES]) { *line = [NSString stringWithFormat:@"addons: couldn't cache %@", label]; return NO; }
+        // From here, the mapped cache rather than the download's copy in memory.
+        zip = [NSData dataWithContentsOfFile:cache options:NSDataReadingMappedIfSafe error:nil];
+        if (!matches(zip, sha256)) { *line = [NSString stringWithFormat:@"addons: couldn't cache %@", label]; return NO; }
     }
-    NSString *root = [game.stringByResolvingSymlinksInPath stringByAppendingPathComponent:@"Interface/AddOns"];
-    NSArray<NSString *> *ordered = [files.allKeys sortedArrayUsingSelector:@selector(compare:)];
-    for (NSString *file in ordered) {
+    for (SPZipEntry *e in entries) {
         // Check every component before writing. Resolving a whole path misses links when the leaf
         // doesn't exist yet, precisely the case on a first install or when repairing a missing file.
         NSString *path = game;
-        for (NSString *part in [[@"Interface/AddOns" stringByAppendingPathComponent:file] componentsSeparatedByString:@"/"]) {
+        for (NSString *part in [[@"Interface/AddOns" stringByAppendingPathComponent:e->file] componentsSeparatedByString:@"/"]) {
             path = [path stringByAppendingPathComponent:part];
             if ([[fm attributesOfItemAtPath:path error:nil][NSFileType] isEqual:NSFileTypeSymbolicLink]) {
                 *line = [NSString stringWithFormat:@"addons: %@ destination contains a symbolic link", label]; return NO;
@@ -116,15 +202,20 @@ static BOOL install_package(NSString *label, NSString *cache, NSString *game, NS
         }
     }
     NSUInteger written = 0;
-    for (NSString *file in ordered) {
-        NSString *dest = [root stringByAppendingPathComponent:file];
-        if ([[NSData dataWithContentsOfFile:dest] isEqual:files[file]]) continue;
+    for (SPZipEntry *e in entries) @autoreleasepool {
+        NSString *dest = [root stringByAppendingPathComponent:e->file];
+        NSData *bytes = inflate_entry(zip, e);
+        if (!bytes) { *line = [NSString stringWithFormat:@"addons: %@ package is invalid", label]; return NO; }
+        // Unchanged files keep their dates: a size check first, so most comparisons read nothing.
+        if ([[fm attributesOfItemAtPath:dest error:nil] fileSize] == e->plain &&
+            [[NSData dataWithContentsOfFile:dest options:NSDataReadingMappedIfSafe error:nil] isEqual:bytes]) continue;
         [fm createDirectoryAtPath:dest.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
-        if (![files[file] writeToFile:dest atomically:YES]) {
-            *line = [NSString stringWithFormat:@"addons: couldn't write %@", file]; return NO;
+        if (![bytes writeToFile:dest atomically:YES]) {
+            *line = [NSString stringWithFormat:@"addons: couldn't write %@", e->file]; return NO;
         }
         written++;
     }
+    [install_record(sha256, zip.length, entries) writeToFile:record atomically:YES encoding:NSUTF8StringEncoding error:nil];
     *line = [NSString stringWithFormat:@"addons: %@ %@, wrote %lu files", label, downloaded ? @"downloaded" : @"cached", (unsigned long)written];
     return YES;
 }

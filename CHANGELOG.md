@@ -117,6 +117,10 @@ All notable changes to Slashplayed are documented here. The format is based on
 
 ### Fixed
 
+- OpenMap and Questie install. OpenMap's download (226 MB, 589 MB unpacked) was over the
+  installer's limit, so it was fetched again and dropped on every launch; Questie was refused for a
+  folder whose only TOCs are flavor-named. Large addons now unpack a file at a time, and a launch
+  with every addon file in place skips them, so starting the game doesn't slow down.
 - SPTouchBars enables nearby NPC and corpse interaction for touch/mouse input while Interact is
   available, instead of relying on a gamepad-only default that required manually selecting a target.
   The override is temporary and can be turned off in the addon's settings.
