@@ -188,6 +188,29 @@ static NSArray<NSDictionary *> *sp_default_addons(void) {
           @"url": @"https://edge.forgecdn.net/files/10015/310/HideQuestTracker1.0.1.zip",
           @"sha256": @"d9f7b13f92353ebebd925701a54be9132ae67aa24b130aa65b1c009770e1d7af",
           @"names": @[@"HideQuestTracker"], @"flavors": @[@"forever"]},
+        // CurseForge file 10171712 (SpellActivationOverlay 3.1.4, Forever build, by Ennvina, MIT):
+        // proc alerts around the character, like later expansions' spell activation overlays.
+        @{@"label": @"SpellActivationOverlay", @"file": @"SpellActivationOverlay-3.1.4-forever.zip",
+          @"url": @"https://edge.forgecdn.net/files/10171/712/SpellActivationOverlay-3.1.4-forever.zip",
+          @"sha256": @"c86c33fe2617366b17071df40b198f53b479309399e4807529a36d76a8a2e3a0",
+          @"names": @[@"SpellActivationOverlay"], @"flavors": @[@"forever"]},
+        // CurseForge file 10087502 (ShieldBoard 1.6.2, by Billie_Jeanne, MIT): Forever only; /sboard.
+        @{@"label": @"ShieldBoard", @"file": @"ShieldBoard-1.6.2.zip",
+          @"url": @"https://edge.forgecdn.net/files/10087/502/ShieldBoard-1.6.2.zip",
+          @"sha256": @"b838870fde9aa79595699c62fec7022f4030a9c9352b77598270d033e7e3f65a",
+          @"names": @[@"ShieldBoard"], @"flavors": @[@"forever"]},
+        // CurseForge file 9791446 (Arcane Blast Bar 1.1, by Zixlar): Forever only; /abb. All rights
+        // reserved, so each device fetches the author's file from CurseForge.
+        @{@"label": @"Arcane Blast Bar", @"file": @"ArcaneBlastBar-1.1.zip",
+          @"url": @"https://edge.forgecdn.net/files/9791/446/ArcaneBlastBar-1.1.zip",
+          @"sha256": @"56c50f8c4109633ccc531cd913dd8ab7d0ee4d0dd8c9b8e529de78ed3e762ff2",
+          @"names": @[@"ArcaneBlastBar"], @"flavors": @[@"forever"]},
+        // CurseForge file 9957885 (Right click mage scrolls 1.0.1, by prokn4h, MIT): Forever only;
+        // right-click a mage scroll to comprehend it.
+        @{@"label": @"Right Click Mage Scrolls", @"file": @"RightClickMageScrolls-1.0.1.zip",
+          @"url": @"https://edge.forgecdn.net/files/9957/885/RightClickMageScrolls-1.0.1.zip",
+          @"sha256": @"dd915aa69cff80fe8af8f4016c239fce5ef6f770c1ec13fccaa78f33c3ec1559",
+          @"names": @[@"RightClickMageScrolls"], @"flavors": @[@"forever"]},
     ];
 }
 

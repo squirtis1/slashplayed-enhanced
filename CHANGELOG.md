@@ -29,7 +29,9 @@ All notable changes to Slashplayed are documented here. The format is based on
   Bagnon does, and OneForAll for Forever. Layer-Swap (/ls) downloads for Forever, Classic Era, and
   Anniversary: one click swaps your layer, and it hosts swaps for other players until you turn
   Host off. For Forever, BetterSwingTimer restyles the game's own swing timer, and Hide Quest
-  Tracker hides the quest objectives list; /hqt, also a chat shortcut, toggles it.
+  Tracker hides the quest objectives list; /hqt, also a chat shortcut, toggles it. Forever also
+  gets SpellActivationOverlay (proc alerts), ShieldBoard (/sboard), Arcane Blast Bar (/abb), and
+  Right Click Mage Scrolls.
 - A Vertical switch for the utility bar in Edit layout: buttons stack top to bottom, and Rows
   becomes Columns, so the bar can run up the side of the screen.
 - Button opacity and Icon opacity for spell circles, Interact, Target, and the utility bar, next to
