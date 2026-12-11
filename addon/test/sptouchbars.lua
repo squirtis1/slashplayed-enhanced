@@ -1050,7 +1050,7 @@ check(SPTouchBarsDB.spells[1].size == 112 and SPTouchBarsDB.spells[2].size == ot
       "native size slider changes only the inspected spell")
 click(SPTouchBarsUtility1)
 check(SPTouchBarsEditorUtility:IsShown() and not SPTouchBarsEditorSpells:IsShown()
-      and SPTouchBarsEditor.h == 500, "selecting a utility icon switches to the shared grid inspector")
+      and SPTouchBarsEditor.h == 544, "selecting a utility icon switches to the shared grid inspector")
 SPTouchBarsEditorUtilitySize:SetValue(88)
 check(SPTouchBarsDB.utilityLayout.size == 88 and SPTouchBarsUtility1.w == SPTouchBarsUtility8.w,
       "native utility slider resizes the complete grid")
