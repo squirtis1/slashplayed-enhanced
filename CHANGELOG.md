@@ -34,6 +34,8 @@ All notable changes to Slashplayed are documented here. The format is based on
   Right Click Mage Scrolls. Questie (quest markers on the map and minimap) downloads for Classic
   Era, TBC Anniversary, MoP Classic, and Forever. OpenMap (a seamless, zoomable world map; /openmap)
   downloads for Forever and Retail: tap a place to zoom in, right-click (hold R, tap) to zoom out.
+- Reset positions in the layout editor asks for a second tap ("Tap again to reset all positions")
+  before it moves anything, so a stray tap can't undo a layout. It cancels itself after a few seconds.
 - Keyboard buttons can shrink to half their default size: the Button Size slider now goes down
   to 29%.
 - An on-screen Scroll Wheel (Settings > Controls > Keyboard Buttons), a tall pill with grooves that

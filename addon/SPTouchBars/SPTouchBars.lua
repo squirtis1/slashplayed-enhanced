@@ -1112,7 +1112,24 @@ local function createPanel()
     local clearButton = button(more, "Clear", "Clear selected slot", 16, 188, 288, function()
         if selected and selected.kind ~= "controls" then db.bindings[selected:GetAttribute("binding")] = nil; apply() end
     end)
-    button(more, "ResetPositions", "Reset positions", 16, 232, 288, resetPositions)
+    -- Two taps: the first only arms it (the label asks again), the second resets, so a stray tap on a
+    -- touch screen can't scatter a whole layout. It disarms itself after a few seconds.
+    local resetButton, resetArmed, resetGen = nil, false, 0
+    local function disarmReset()
+        resetArmed, resetGen = false, resetGen + 1
+        resetButton:SetText("Reset positions"); resetButton.chosen = false; resetButton.paint(false)
+    end
+    resetButton = button(more, "ResetPositions", "Reset positions", 16, 232, 288, function()
+        if not resetArmed then
+            resetArmed, resetGen = true, resetGen + 1
+            resetButton:SetText("Tap again to reset all positions"); resetButton.chosen = true; resetButton.paint(false)
+            local gen = resetGen
+            if C_Timer and C_Timer.After then C_Timer.After(4, function() if resetGen == gen then disarmReset() end end) end
+            return
+        end
+        disarmReset()
+        resetPositions()
+    end)
     label(more, "Undo restores this editing session, including\nassignments. Done keeps your changes.", 16, -280)
     local undo = editorButton(panel, "SPTouchBarsEditorUndo", "Undo", 16, 0, 80, function()
         if not editSnapshot then return end

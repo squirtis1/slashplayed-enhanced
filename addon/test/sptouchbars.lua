@@ -1142,4 +1142,14 @@ check(not SPTouchBarsDB.zoom.enabled and not SPTouchBarsZoom.shown, "the inspect
 click(SPTouchBarsEditorEnableZoom)
 click(SPTouchBarsEditorDone)
 check(SPTouchBarsZoom.shown and not SPTouchBarsZoomMover.shown, "Done shows the zoom slider again and removes the cover")
+-- Reset positions asks for a second tap before it changes anything.
+click(control("Edit layout"))
+SPTouchBarsDB.utilityLayout.spacing = 30
+click(SPTouchBarsEditorResetPositions)
+check(SPTouchBarsDB.utilityLayout.spacing == 30 and SPTouchBarsEditorResetPositions.text == "Tap again to reset all positions",
+      "the first tap on Reset positions only asks to confirm")
+click(SPTouchBarsEditorResetPositions)
+check(SPTouchBarsDB.utilityLayout.spacing == 10 and SPTouchBarsEditorResetPositions.text == "Reset positions",
+      "the second tap resets the positions and re-arms the safety")
+click(SPTouchBarsEditorDone)
 print("SPTouchBars: ok (native selection inspector, sliders, safe preview, session Undo, independent appearance/glow, secure empty-slot and bar visibility, map control, transparent arrows, quest steps, manual rewards, press feedback, modifier layers, utility spacing, private assignments, native/pet bars, combat, persistence, zoom slider)")
