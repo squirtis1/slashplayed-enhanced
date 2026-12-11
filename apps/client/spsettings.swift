@@ -57,7 +57,7 @@ private let keyboardButtons = [(name: "ctrl", label: "Ctrl"), (name: "shift", la
                                (name: "alt", label: "Alt"), (name: "tab", label: "Tab"),
                                (name: "space", label: "Space"),
                                (name: "menu", label: "ESC"), (name: "layout", label: "Layout"),
-                               (name: "chat", label: "Chat")]
+                               (name: "chat", label: "Chat"), (name: "wheel", label: "Scroll Wheel")]
 private let keyboardTapKeys: Set<String> = ["menu", "layout", "chat"]
 private let keyboardSizeKey = "sp_keyboard_size"
 private let keyboardDefaultSize = 44.0  // the slider's 58%
@@ -743,9 +743,10 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Hold Ctrl, Shift, or Alt while using a finger, Apple Pencil, R, or another key. Drag a modifier square to move it.")
                 Text("Space works like the modifiers: hold to press it, drag the square to move it.")
-                Text("Tap Menu to open the game menu (Esc). Tap Layout to open the touch-bar layout editor (/sptouch, Forever only). Dragging either one moves it without opening anything. Size and positions are saved on this device.")
+                Text("Tap ESC to press Esc: it closes windows and clears your target first, then opens the game menu. Tap Layout to open the touch-bar layout editor (/sptouch, Forever only). Dragging either one moves it without opening anything. Size and positions are saved on this device.")
                 Text("Tap Chat for the on-screen keyboard: Chat sends a message or /command, Type types into the game text box you tapped first, and Paste pastes the clipboard into it. The row underneath points the line at a channel (/p, /g, and more), runs common commands like /sit at once, and adds phrases like gg to the line.")
-                Text("Camera zoom is a slider under the minimap, from the touch-bar layout editor (Forever).")
+                Text("Scroll Wheel: drag a finger up on it to scroll up, down to scroll down, like a mouse wheel. Scrolls go where you last tapped: the camera zooms when that was the world, and OpenMap's map zooms when it was the map. Rest a finger on it for a moment, then drag, to move it.")
+                Text("Camera zoom is also a slider under the minimap, from the touch-bar layout editor (Forever).")
             }
         }
     }

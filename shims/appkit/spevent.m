@@ -694,6 +694,7 @@ static double sp_chord_window(void) {
 #include "spthumb.m"
 #include "spjoystick.m"
 #include "spkeys.m"
+#include "spwheel.m"
 #include "spchat.m"
 #endif
 
@@ -766,6 +767,9 @@ static double sp_chord_window(void) {
         // The on-screen keyboard's composer (spchat.m): chat, typing into a focused box, or paste.
         [[SPKeyboardButton alloc] initWithName:@"chat" label:@"Chat" action:^{ if (weakSelf) sp_chat_open(weakSelf); }
                                       position:CGPointMake(0.62, 0)],
+        // The scroll wheel (spwheel.m): drag up or down for mouse-wheel notches at the pointer. Left edge,
+        // midway up, clear of the joystick below it. Starts hidden, like the held keys.
+        [[SPWheelControl alloc] initWithPosition:CGPointMake(0, 0.45)],
     ];
     for (SPKeyboardButton *button in _keyboardButtons.reverseObjectEnumerator) [self addSubview:button];
     [self bringSubviewToFront:_thumbButton];

@@ -61,6 +61,10 @@ than one modifier together, and the buttons also work alongside a physical keybo
 Drag a modifier square to reposition it, just like **R**. Press anywhere in **Space**'s visible circle
 to hold the spacebar, and lift to release it. Holding still fills the outer ring for **two seconds**;
 once it turns gold, Space releases and you can drag the button to reposition it. Lifting relocks it.
+
+**Scroll Wheel**, in the same list, is a square you drag a finger up or down on to scroll like a mouse
+wheel: up zooms the camera in, down zooms it out. Scrolls go where you last tapped, so after tapping
+OpenMap's map it zooms the map instead. Rest a finger on it for a moment, then drag, to move it.
 Early movement cancels the unlock, while continuing to hold Space until you lift. An invisible margin
 of about **one centimeter** absorbs stray finger contacts around the circle, just like the joystick.
 A contact starting in that margin cannot become a jump or a drag, even if it drifts into the circle.

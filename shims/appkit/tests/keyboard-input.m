@@ -240,7 +240,32 @@ static void sp_test_keyboard_taps(SPInputView *view) {
     [defaults setDouble:152 forKey:sp_keyboard_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
     sp_test_check(space.bounds.size.width == 152 && layout.bounds.size.width == 152, @"The shared size setting scales every key.");
     [defaults removeObjectForKey:sp_keyboard_size_key];
-    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"tab", @"space", @"menu", @"layout", @"chat"]) {
+
+    // The scroll wheel: hidden until enabled; a drag sends whole wheel notches at the pointer, up for up,
+    // and leaves the square where it is.
+    [defaults removeObjectForKey:@"sp_wheel_enabled"]; [defaults removeObjectForKey:@"sp_wheel_position"];
+    [view setNeedsLayout]; [view layoutIfNeeded];
+    SPKeyboardButton *wheel = sp_test_keyboard_button(view, @"wheel");
+    sp_test_check(wheel && wheel.hidden, @"The scroll wheel starts hidden.");
+    [defaults setBool:YES forKey:@"sp_wheel_enabled"]; [view setNeedsLayout]; [view layoutIfNeeded];
+    sp_test_check(!wheel.hidden, @"The scroll wheel shows once enabled.");
+    [sp_events removeAllObjects];
+    initial = wheel.center;
+    SPTestTouch *roll = sp_test_touch(wheel, initial); event = sp_test_event(@[roll]);
+    sp_test_send(roll, UITouchPhaseBegan, event);
+    roll.at = CGPointMake(initial.x, initial.y - 30);
+    sp_test_send(roll, UITouchPhaseMoved, event);
+    NSUInteger ups = 0;
+    for (SPEvent *e in sp_events) if (e->type == SPScrollWheel && e->deltaY == 1 && !e->precise) ups++;
+    sp_test_check(ups == 2 && sp_events.count == 2, @"Dragging up 30 points sends two upward wheel notches.");
+    roll.at = CGPointMake(initial.x, initial.y + 15);
+    sp_test_send(roll, UITouchPhaseMoved, event); sp_test_send(roll, UITouchPhaseEnded, event);
+    NSUInteger downs = 0;
+    for (SPEvent *e in sp_events) if (e->type == SPScrollWheel && e->deltaY == -1) downs++;
+    sp_test_check(downs == 3 && CGPointEqualToPoint(wheel.center, initial) && !wheel.highlighted,
+                  @"Dragging back down sends downward notches, and scrolling never moves the wheel.");
+
+    for (NSString *name in @[@"ctrl", @"shift", @"alt", @"tab", @"space", @"menu", @"layout", @"chat", @"wheel"]) {
         [defaults removeObjectForKey:[NSString stringWithFormat:@"sp_%@_position", name]];
         [defaults setBool:NO forKey:[NSString stringWithFormat:@"sp_%@_enabled", name]];
     }

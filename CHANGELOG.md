@@ -34,6 +34,9 @@ All notable changes to Slashplayed are documented here. The format is based on
   Right Click Mage Scrolls. Questie (quest markers on the map and minimap) downloads for Classic
   Era, TBC Anniversary, MoP Classic, and Forever. OpenMap (a seamless, zoomable world map; /openmap)
   downloads for Forever and Retail: tap a place to zoom in, right-click (hold R, tap) to zoom out.
+- An on-screen Scroll Wheel (Settings > Controls > Keyboard Buttons): drag a finger up or down on it
+  to scroll like a mouse wheel, so the camera zooms, or OpenMap's map zooms when you last tapped the
+  map. Rest a finger on it for a moment, then drag, to move it. It starts hidden.
 - A Vertical switch for the utility bar in Edit layout: buttons stack top to bottom, and Rows
   becomes Columns, so the bar can run up the side of the screen.
 - Button opacity and Icon opacity for spell circles, Interact, Target, and the utility bar, next to
