@@ -759,7 +759,7 @@ struct SettingsView: View {
                 UserDefaults.standard.set($0, forKey: controlsLockedKey)
             }))
         } footer: {
-            Text("R, the joystick, and the keyboard keys keep working but can't be moved, so a thumb that slides while holding one won't drag it away. Turn it off to rearrange them.")
+            Text("R, the joystick, the keyboard keys, and the Scroll Wheel keep working but can't be moved, so a thumb that slides while holding one won't drag it away. Turn it off to rearrange them.")
         }
         Section {
             Toggle("Show R Button", isOn: Binding(get: { settings.now.thumbEnabled }, set: {
