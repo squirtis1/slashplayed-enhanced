@@ -250,7 +250,8 @@ static void sp_test_keyboard_taps(SPInputView *view) {
     SPKeyboardButton *wheel = sp_test_keyboard_button(view, @"wheel");
     sp_test_check(wheel && wheel.hidden, @"The scroll wheel starts hidden.");
     [defaults setBool:YES forKey:@"sp_wheel_enabled"]; [view setNeedsLayout]; [view layoutIfNeeded];
-    sp_test_check(!wheel.hidden, @"The scroll wheel shows once enabled.");
+    sp_test_check(!wheel.hidden && wheel.bounds.size.width == 44 && wheel.bounds.size.height == 110,
+                  @"The scroll wheel shows once enabled, as a pill 2.5 times the keys' width tall.");
     [sp_events removeAllObjects];
     initial = wheel.center;
     SPTestTouch *roll = sp_test_touch(wheel, initial); event = sp_test_event(@[roll]);

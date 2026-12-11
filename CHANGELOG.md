@@ -36,7 +36,8 @@ All notable changes to Slashplayed are documented here. The format is based on
   downloads for Forever and Retail: tap a place to zoom in, right-click (hold R, tap) to zoom out.
 - Keyboard buttons can shrink to half their default size: the Button Size slider now goes down
   to 29%.
-- An on-screen Scroll Wheel (Settings > Controls > Keyboard Buttons): drag a finger up or down on it
+- An on-screen Scroll Wheel (Settings > Controls > Keyboard Buttons), a tall pill with grooves that
+  roll under your finger and a haptic tick per notch: drag a finger up or down on it
   to scroll like a mouse wheel, so the camera zooms, or OpenMap's map zooms when you last tapped the
   map. Rest a finger on it for a moment, then drag, to move it (not while Lock Controls is on). It starts
   hidden.
