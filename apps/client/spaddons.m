@@ -181,6 +181,13 @@ static NSArray<NSDictionary *> *sp_default_addons(void) {
           @"url": @"https://edge.forgecdn.net/files/10116/96/BetterSwingTimer-v0.1.30-forever.zip",
           @"sha256": @"017713682e3efa1e9bcc7fd854ce78cdc0513a9517c91dc38468806120686c25",
           @"names": @[@"BetterSwingTimer"], @"flavors": @[@"forever"]},
+        // CurseForge file 10015310 (Hide Quest Tracker 1.0.1): Forever only. Hides the default quest
+        // objectives tracker; /hqt (a chat shortcut) toggles it. All rights reserved, so each device
+        // fetches the author's file from CurseForge.
+        @{@"label": @"Hide Quest Tracker", @"file": @"HideQuestTracker1.0.1.zip",
+          @"url": @"https://edge.forgecdn.net/files/10015/310/HideQuestTracker1.0.1.zip",
+          @"sha256": @"d9f7b13f92353ebebd925701a54be9132ae67aa24b130aa65b1c009770e1d7af",
+          @"names": @[@"HideQuestTracker"], @"flavors": @[@"forever"]},
     ];
 }
 

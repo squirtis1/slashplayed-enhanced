@@ -70,7 +70,7 @@ static void sp_chat_paste(void) {
 // field, after anything already typed, so it can follow /p, /g, or /w Name before Chat sends it,
 // rather than landing in whichever channel the game last used.
 static NSArray<NSString *> *sp_chat_quick_items(void) {
-    return @[@"/sit", @"/sleep", @"/dance", @"/wave", @"/bow", @"/cheer", @"/lol", @"/thank", @"/roll", @"/afk",
+    return @[@"/sit", @"/sleep", @"/dance", @"/wave", @"/bow", @"/cheer", @"/lol", @"/thank", @"/roll", @"/afk", @"/hqt",
              @"lol", @"gg", @"ty", @"np", @"gl", @"gei", @"brb", @"omw", @"inv", @"inv pls", @"lfg", @"dps", @"tank",
              @"heals"];
 }

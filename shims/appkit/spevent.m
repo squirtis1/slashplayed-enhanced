@@ -760,7 +760,7 @@ static double sp_chord_window(void) {
         [[SPKeyboardButton alloc] initWithName:@"space" label:@"Space" usage:0x2C position:CGPointMake(1, 1)],
         // Tap keys, top center where the game's own frames leave room: Esc opens the game menu, and
         // Ctrl+Shift+Alt+F12 is the binding SPTouchBars sets for its layout editor (/sptouch).
-        [[SPKeyboardButton alloc] initWithName:@"menu" label:@"Menu" tapping:@[@0x29] position:CGPointMake(0.46, 0)],
+        [[SPKeyboardButton alloc] initWithName:@"menu" label:@"ESC" tapping:@[@0x29] position:CGPointMake(0.46, 0)],
         [[SPKeyboardButton alloc] initWithName:@"layout" label:@"Layout" tapping:@[@0xE0, @0xE1, @0xE2, @0x45]
                                       position:CGPointMake(0.54, 0)],
         // The on-screen keyboard's composer (spchat.m): chat, typing into a focused box, or paste.

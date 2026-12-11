@@ -321,7 +321,7 @@ static void sp_test_pencil(SPInputView *view, SPThumbButton *thumb) {
         label.autoresizingMask = UIViewAutoresizingFlexibleWidth; label.numberOfLines = 0;
         label.textAlignment = NSTextAlignmentCenter; label.textColor = UIColor.whiteColor;
         label.font = [UIFont systemFontOfSize:23 weight:UIFontWeightMedium];
-        label.text = [result stringByAppendingString:@"\n\nHold R + tap elsewhere to right-click.\nHold Ctrl, Shift, or Alt to modify input.\nHold the joystick arrow for 2 s, then drag. Tap Menu or Layout.\nReal virtual controller; no game loaded."];
+        label.text = [result stringByAppendingString:@"\n\nHold R + tap elsewhere to right-click.\nHold Ctrl, Shift, or Alt to modify input.\nHold the joystick arrow for 2 s, then drag. Tap ESC or Layout.\nReal virtual controller; no game loaded."];
         label.userInteractionEnabled = NO; [view addSubview:label];
 }
 @end

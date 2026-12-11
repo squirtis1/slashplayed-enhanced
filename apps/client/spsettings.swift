@@ -56,7 +56,7 @@ private let joystickSizeRange = 100.0...260.0
 private let keyboardButtons = [(name: "ctrl", label: "Ctrl"), (name: "shift", label: "Shift"),
                                (name: "alt", label: "Alt"), (name: "tab", label: "Tab"),
                                (name: "space", label: "Space"),
-                               (name: "menu", label: "Menu"), (name: "layout", label: "Layout"),
+                               (name: "menu", label: "ESC"), (name: "layout", label: "Layout"),
                                (name: "chat", label: "Chat")]
 private let keyboardTapKeys: Set<String> = ["menu", "layout", "chat"]
 private let keyboardSizeKey = "sp_keyboard_size"

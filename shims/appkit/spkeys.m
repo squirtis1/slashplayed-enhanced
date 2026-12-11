@@ -1,5 +1,5 @@
 // Optional touch-owned keyboard keys, all the same square that drags to a new spot like R. Ctrl, Shift,
-// Alt, and Space hold their key while touched. Menu and Layout are tap keys: a tap that doesn't drag
+// Alt, and Space hold their key while touched. ESC (named "menu" in settings) and Layout are tap keys: a tap that doesn't drag
 // sends their keys (Esc; Ctrl+Shift+Alt+F12, which SPTouchBars binds to its layout editor) on lift, so
 // dragging one to move it never opens anything. Tap keys start shown; the held keys start hidden.
 static NSString *const sp_keyboard_size_key = @"sp_keyboard_size";
