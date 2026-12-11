@@ -4,7 +4,8 @@
 // dragging one to move it never opens anything. Tap keys start shown; the held keys start hidden.
 static NSString *const sp_keyboard_size_key = @"sp_keyboard_size";
 // 44 is the slider's 58% (of 76, the original default): small enough to leave the game visible on a phone.
-static const CGFloat sp_keyboard_default_size = 44, sp_keyboard_min_size = 44, sp_keyboard_max_size = 152;
+// 22, half that, is the floor: smaller than Apple's 44-point touch target, by the player's choice.
+static const CGFloat sp_keyboard_default_size = 44, sp_keyboard_min_size = 22, sp_keyboard_max_size = 152;
 
 @interface SPKeyboardButton : UIControl <SPMovableControl>
 @property(nonatomic, readonly) NSString *name;

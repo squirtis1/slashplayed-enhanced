@@ -239,6 +239,8 @@ static void sp_test_keyboard_taps(SPInputView *view) {
 
     [defaults setDouble:152 forKey:sp_keyboard_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
     sp_test_check(space.bounds.size.width == 152 && layout.bounds.size.width == 152, @"The shared size setting scales every key.");
+    [defaults setDouble:10 forKey:sp_keyboard_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
+    sp_test_check(space.bounds.size.width == 22, @"Keys shrink to 22 points, half the default, and no smaller.");
     [defaults removeObjectForKey:sp_keyboard_size_key];
 
     // The scroll wheel: hidden until enabled; a drag sends whole wheel notches at the pointer, up for up,

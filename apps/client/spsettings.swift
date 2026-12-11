@@ -62,7 +62,7 @@ private let keyboardTapKeys: Set<String> = ["menu", "layout", "chat"]
 private let keyboardSizeKey = "sp_keyboard_size"
 private let keyboardDefaultSize = 44.0  // the slider's 58%
 private let keyboardPercentBase = 76.0
-private let keyboardSizeRange = 44.0...152.0
+private let keyboardSizeRange = 22.0...152.0  // 29% to 200%: down to half the default
 // spevent.m multiplies a finger's mouselook drag by this; 2 (double the original speed) when unset.
 private let lookSpeedKey = "sp_look_speed"
 private let lookSpeedDefault = 2.0
@@ -730,7 +730,7 @@ struct SettingsView: View {
                 Slider(value: Binding(get: { settings.now.keyboardSize }, set: {
                     settings.now.keyboardSize = $0
                     UserDefaults.standard.set($0, forKey: keyboardSizeKey)
-                }), in: keyboardSizeRange, step: 4)
+                }), in: keyboardSizeRange, step: 2)
                 .accessibilityLabel("Keyboard Button Size")
             }
             .disabled(settings.now.keyboardEnabled.isEmpty)
