@@ -218,6 +218,17 @@ static NSArray<NSDictionary *> *sp_default_addons(void) {
           @"url": @"https://edge.forgecdn.net/files/10189/522/Questie-v12.19.1.zip",
           @"sha256": @"3285e91c5d96f8b12f36fb4bce59e7fc3019deaf21fecc66b5c4082c1cdf1ba5",
           @"names": @[@"Questie", @"QuestieTrace"], @"flavors": @[@"classic_era", @"anniversary", @"classic", @"forever"]},
+        // CurseForge files 10052842 and 10052848 (OpenMap v0.8.17, by jigrobbulus, MIT): a seamless,
+        // zoomable world map; /openmap. The author ships one zip per game, so Forever and Retail each
+        // get their own (TOCs 16001 and 120105), under the same folder name.
+        @{@"label": @"OpenMap", @"file": @"OpenMap-v0.8.17-forever.zip",
+          @"url": @"https://edge.forgecdn.net/files/10052/842/OpenMap-v0.8.17-forever.zip",
+          @"sha256": @"475a4fd1e8409d91e769068452ed0053d74726df003b23534c064250e5afafee",
+          @"names": @[@"OpenMap"], @"flavors": @[@"forever"]},
+        @{@"label": @"OpenMap", @"file": @"OpenMap-v0.8.17-retail.zip",
+          @"url": @"https://edge.forgecdn.net/files/10052/848/OpenMap-v0.8.17-retail.zip",
+          @"sha256": @"489df8a177be1e60180c3d42f8268a778550bd1379f36cd88d04a003a8269243",
+          @"names": @[@"OpenMap"], @"flavors": @[@"retail"]},
     ];
 }
 
