@@ -508,6 +508,19 @@ check(SPTouchBarsUtility1.w == 60 and SPTouchBarsDB.bindings[1].value == 1001 an
 click(SPTouchBarsEditorUtilitySpacingDecrease)
 check(SPTouchBarsDB.utilityLayout.spacing == 12, "spacing decreases independently")
 click(SPTouchBarsEditorUtilitySpacingIncrease)
+-- Vertical: the same two lines become two columns, filled top to bottom.
+click(SPTouchBarsEditorUtilityVertical)
+local v1x, v1y = SPTouchBarsUtility1:GetCenter()
+local v2x, v2y = SPTouchBarsUtility2:GetCenter()
+local v5x, v5y = SPTouchBarsUtility5:GetCenter()
+check(SPTouchBarsDB.utilityLayout.vertical and math.abs(v1x - v2x) < 0.001 and v2y < v1y
+      and math.abs(v5y - v1y) < 0.001 and v5x > v1x and SPTouchBarsUtility1.w == 60,
+      "vertical utility bar stacks top to bottom into columns at the same size")
+check(SPTouchBarsEditorUtilityRowsDecrease and SPTouchBarsDB.utilityLayout.rows == 2, "vertical keeps the line count as columns")
+click(SPTouchBarsEditorUtilityVertical)
+local h1x, h1y = SPTouchBarsUtility1:GetCenter()
+local h2x, h2y = SPTouchBarsUtility2:GetCenter()
+check(not SPTouchBarsDB.utilityLayout.vertical and h2x > h1x and math.abs(h2y - h1y) < 0.001, "turning vertical off restores rows")
 mouse, cx, cy = true, SPTouchBarsTarget:GetCenter()
 invoke(SPTouchBarsTarget, "OnMouseDown", "LeftButton")
 cx, cy = 705, 310; tick()

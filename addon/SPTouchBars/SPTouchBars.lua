@@ -147,6 +147,7 @@ local function loadSettings()
     layout.size = number(layout.size, 52, 44, 140)
     layout.rows = math.floor(number(layout.rows, 1, 1, MAX_UTILITY))
     layout.spacing = number(layout.spacing, 10, 0, 48)
+    layout.vertical = layout.vertical == true
     if type(db.controls) ~= "table" then db.controls = {} end
     for _, key in ipairs({ "interact", "target", "switch", "map" }) do
         local fallback = defaultControl(key)
@@ -430,8 +431,11 @@ end
 local function layoutUtility()
     local config = db.utilityLayout
     local count = math.max(db.utilityCount, 1)
-    local rows = math.min(config.rows, count)
-    local columns = math.ceil(count / rows)
+    -- config.rows counts lines across the bar: rows when horizontal, columns when vertical, so
+    -- flipping the bar turns a 2-row strip into a 2-column tower with the same setting.
+    local lines = math.min(config.rows, count)
+    local rows, columns = lines, math.ceil(count / lines)
+    if config.vertical then rows, columns = columns, lines end
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     -- Reduce spacing only when needed to retain useful touch targets on a smaller display.
     local gap = math.min(config.spacing,
@@ -450,7 +454,9 @@ local function layoutUtility()
     for i, button in ipairs(tools) do
         button:ClearAllPoints()
         button:SetSize(size, size)
+        -- Horizontal fills left to right, then down; vertical fills top to bottom, then right.
         local column, row = (i - 1) % columns, math.floor((i - 1) / columns)
+        if config.vertical then column, row = math.floor((i - 1) / rows), (i - 1) % rows end
         button:SetPoint("CENTER", utilityGroup, "CENTER",
             -width / 2 + size / 2 + column * (size + gap), height / 2 - size / 2 - row * (size + gap))
     end
@@ -952,7 +958,9 @@ local function createPanel()
         local caption = label(parent, "", 16, -y - 10)
         button(parent, name .. "Decrease", "-", 216, y, 40, function() change(clamp(get() - 1, lo, hi())); apply() end)
         button(parent, name .. "Increase", "+", 264, y, 40, function() change(clamp(get() + 1, lo, hi())); apply() end)
-        updates[#updates + 1] = function() caption:SetText(text .. ": " .. get()) end
+        updates[#updates + 1] = function()
+            caption:SetText((type(text) == "function" and text() or text) .. ": " .. get())
+        end
     end
     local function range(parent, name, text, y, lo, hi, step, get, change, suffix)
         local caption = label(parent, "", 16, -y)
@@ -1022,18 +1030,20 @@ local function createPanel()
     range(gridPage, "GridY", "Row height (Y)", 164, 20, 200, 2,
         function() return db.grid.y end, function(value) db.grid.y = value end)
     label(gridPage, "Spell circles, Interact, and Target snap their\ncentres to the lines, shown only while editing.", 16, -236)
-    local utilityPage = page("Utility", 324)
+    local utilityPage = page("Utility", 368)
     counter(utilityPage, "UtilityCount", "Utility buttons", 0, function() return db.utilityCount end,
         function(value) db.utilityCount = value end, 0, function() return MAX_UTILITY end)
-    counter(utilityPage, "UtilityRows", "Rows", 44,
+    counter(utilityPage, "UtilityRows", function() return db.utilityLayout.vertical and "Columns" or "Rows" end, 44,
         function() return math.min(db.utilityLayout.rows, math.max(db.utilityCount, 1)) end,
         function(value) db.utilityLayout.rows = value end, 1, function() return math.max(db.utilityCount, 1) end)
-    range(utilityPage, "UtilitySize", "Icon size", 96, 44, 140, 4,
+    toggle(utilityPage, "UtilityVertical", "Vertical", 88, function() return db.utilityLayout.vertical end,
+        function(value) db.utilityLayout.vertical = value end)
+    range(utilityPage, "UtilitySize", "Icon size", 140, 44, 140, 4,
         function() return db.utilityLayout.size end, function(value) db.utilityLayout.size = value end)
-    range(utilityPage, "UtilitySpacing", "Spacing", 164, 0, 48, 2,
+    range(utilityPage, "UtilitySpacing", "Spacing", 208, 0, 48, 2,
         function() return db.utilityLayout.spacing end, function(value) db.utilityLayout.spacing = value end)
-    links(utilityPage, 232)
-    label(utilityPage, "Drag any utility icon to move the whole bar.\nSize and spacing apply to the entire grid.", 16, -280)
+    links(utilityPage, 276)
+    label(utilityPage, "Drag any utility icon to move the whole bar.\nVertical stacks the buttons top to bottom.", 16, -324)
     local controlsPage = page("Controls", 476)
     local controlButtons = {}
     for i, info in ipairs({ {"map", "Map", 4}, {"interact", "Interact", 1}, {"target", "Target", 2}, {"switch", "Set arrows", 3} }) do
