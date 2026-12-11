@@ -211,6 +211,13 @@ static NSArray<NSDictionary *> *sp_default_addons(void) {
           @"url": @"https://edge.forgecdn.net/files/9957/885/RightClickMageScrolls-1.0.1.zip",
           @"sha256": @"dd915aa69cff80fe8af8f4016c239fce5ef6f770c1ec13fccaa78f33c3ec1559",
           @"names": @[@"RightClickMageScrolls"], @"flavors": @[@"forever"]},
+        // CurseForge file 10189522 (Questie v12.19.1, GPLv3): one zip whose TOCs cover Classic Era
+        // (11509), TBC Anniversary (20506), MoP Classic (50504), and Forever (16001); none for Retail.
+        // QuestieTrace is its companion folder and ships in the same zip.
+        @{@"label": @"Questie", @"file": @"Questie-v12.19.1.zip",
+          @"url": @"https://edge.forgecdn.net/files/10189/522/Questie-v12.19.1.zip",
+          @"sha256": @"3285e91c5d96f8b12f36fb4bce59e7fc3019deaf21fecc66b5c4082c1cdf1ba5",
+          @"names": @[@"Questie", @"QuestieTrace"], @"flavors": @[@"classic_era", @"anniversary", @"classic", @"forever"]},
     ];
 }
 
