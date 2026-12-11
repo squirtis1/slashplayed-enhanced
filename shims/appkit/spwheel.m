@@ -10,7 +10,7 @@
 // tall, with a haptic tick per notch.
 static const CGFloat sp_wheel_notch = 14;
 static const NSTimeInterval sp_wheel_move_hold = 0.6;
-// A pill sp_wheel_tall times the keys' width, for a longer stroke than a square gives: ▲ and ▼ at its
+// A pill sp_wheel_tall times the keys' width, for a longer stroke than a square gives: △ and ▽ at its
 // ends, and grooves between them that roll with the finger, one groove per notch, as a wheel's do.
 static const CGFloat sp_wheel_tall = 2.5;
 static const int sp_wheel_grooves = 7;
@@ -44,7 +44,7 @@ static const int sp_wheel_grooves = 7;
         [_track addSubview:g]; [grooves addObject:g];
     }
     _grooves = grooves;
-    _up = [UILabel new]; _up.text = @"▲"; _down = [UILabel new]; _down.text = @"▼";
+    _up = [UILabel new]; _up.text = @"△"; _down = [UILabel new]; _down.text = @"▽";  // outlines, lighter than solid
     for (UILabel *l in @[_up, _down]) {
         l.textColor = gold; l.textAlignment = NSTextAlignmentCenter; l.userInteractionEnabled = NO;
         [self addSubview:l];
