@@ -18,11 +18,13 @@ final class AddonDownloadTests: XCTestCase {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    private func package(stored: Bool = false) throws -> Data {
+    /// `tocSuffix` names BagBrother's TOC as a flavor's (QuestieTrace ships only QuestieTrace-Forever.toc).
+    private func package(stored: Bool = false, tocSuffix: String = "") throws -> Data {
         for name in names {
             let dir = root.appending(path: "source/\(name)")
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try Data("## Interface: 16001\n## Title: \(name)\n".utf8).write(to: dir.appending(path: "\(name).toc"))
+            let toc = name == "BagBrother" ? "\(name)\(tocSuffix).toc" : "\(name).toc"
+            try Data("## Interface: 16001\n## Title: \(name)\n".utf8).write(to: dir.appending(path: toc))
         }
         try Data(String(repeating: "-- test addon\n", count: 100).utf8)
             .write(to: root.appending(path: "source/Bagnon/safe.lua"))
@@ -70,6 +72,30 @@ final class AddonDownloadTests: XCTestCase {
         try Data("broken cache".utf8).write(to: root.appending(path: "cache/package.zip"))
         XCTAssertTrue(install(bytes, sha: sha, requests: &requests).0)
         XCTAssertEqual(requests, 2)
+    }
+
+    func testFlavorNamedTocsAreAcceptedButOthersAreNot() throws {
+        var requests = 0
+        let flavored = try package(tocSuffix: "-Forever")
+        XCTAssertTrue(install(flavored, sha: digest(flavored), requests: &requests).0, "a -Forever TOC names its folder")
+        try FileManager.default.removeItem(at: root.appending(path: "source"))
+        try FileManager.default.removeItem(at: root.appending(path: "test.zip"))
+        let other = try package(tocSuffix: "Extra")
+        XCTAssertFalse(install(other, sha: digest(other), requests: &requests).0, "BagBrotherExtra.toc is another addon's")
+    }
+
+    func testInstalledRecordSkipsTheArchiveUntilAFileChanges() throws {
+        let bytes = try package(), sha = digest(bytes)
+        var requests = 0
+        XCTAssertTrue(install(bytes, sha: sha, requests: &requests).0)
+        let again = install(nil, sha: sha, requests: &requests)
+        XCTAssertTrue(again.0 && again.1.contains("up to date"), again.1)
+        let file = root.appending(path: "game/Interface/AddOns/Bagnon/safe.lua")
+        try Data("short".utf8).write(to: file)
+        let repaired = install(nil, sha: sha, requests: &requests)
+        XCTAssertTrue(repaired.0 && repaired.1.contains("wrote 1 files"), repaired.1)
+        XCTAssertEqual(try Data(contentsOf: file), Data(String(repeating: "-- test addon\n", count: 100).utf8))
+        XCTAssertEqual(requests, 1)
     }
 
     func testStoredEntriesAndEmptyFiles() throws {

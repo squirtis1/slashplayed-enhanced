@@ -74,7 +74,7 @@ local function visual()
     function object:SetShown(value) self.shown = value end
     function object:Hide() self.shown = false end
     function object:Show() self.shown = true end
-    for _, name in ipairs({ "SetSize", "SetAllPoints", "SetTexCoord", "SetDrawLayer", "SetThickness", "SetStartPoint", "SetEndPoint", "SetShadowColor", "SetShadowOffset", "SetTextColor", "SetFontObject" }) do
+    for _, name in ipairs({ "SetSize", "SetAllPoints", "SetTexCoord", "SetDrawLayer", "SetThickness", "SetStartPoint", "SetEndPoint", "SetShadowColor", "SetShadowOffset", "SetTextColor", "SetFontObject", "ClearAllPoints" }) do
         object[name] = function() end
     end
     function object:SetPoint(...) self.anchor = {...} end
@@ -132,6 +132,7 @@ function Frame:SetValue(value)
     if changed then invoke(self, "OnValueChanged", value) end
 end
 function Frame:GetValue() return self.value end
+function Frame:SetAlpha(value) self.alpha = value end -- not protected: allowed in combat
 function Frame:Click(button, down) invoke(self, "OnClick", button or "LeftButton", down or false) end
 function Frame:GetParent() return self.parent end
 function Frame:SetParent(parent) guarded(self); self.parent = parent end
@@ -387,6 +388,12 @@ local function gossip()
     QuestFrame:Hide(); GossipFrame:Show(); event("GOSSIP_SHOW"); tick()
 end
 
+-- The camera, for the zoom slider: moves land at once here; a live client eases toward them.
+local cameraDistance = 15
+function GetCameraZoom() return cameraDistance end
+function CameraZoomIn(yards) cameraDistance = math.max(0, cameraDistance - yards) end
+function CameraZoomOut(yards) cameraDistance = cameraDistance + yards end
+
 -- An existing mirror-mode layout must migrate without importing anything from native slots.
 SPTouchBarsDB = { count = 6, utilityCount = 8, spells = {}, utility = {}, version = 1 }
 dofile(path)
@@ -408,7 +415,7 @@ check(math.abs(SPTouchBarsMap.x - 1170) < 0.001 and math.abs(SPTouchBarsMap.y - 
 check(SPTouchBarsInteract.icon.texture == "Interface\\Cursor\\LootAll", "interact copies Blizzard's live icon")
 check(savedInteractMode == "1" and temporaryInteractMode == "3", "gamepad-only default enables nearby interaction for touch without overwriting saved setting")
 
-check(SPTouchBarsSpell1.w == 100 and SPTouchBarsSpell6.w == 68, "large primary and smaller circles")
+check(SPTouchBarsSpell1.w == 76 and SPTouchBarsSpell6.w == 76, "every spell circle starts at 76")
 check(not SPTouchBarsSpell1.shown and not SPTouchBarsUtility8.shown and not SPTouchBarsUtility9.shown,
       "empty configured slots and excess buttons are hidden by default")
 check(SPTouchBarsDB.version == 5 and next(SPTouchBarsDB.bindings) == nil, "old profiles start with private empty assignments")
@@ -435,13 +442,38 @@ drop(SPTouchBarsSpell1, { "spell", 7, "spell", 1001 })
 check(SPTouchBarsDB.bindings[1].value == 1001 and SPTouchBarsSpell1.icon.texture == "spell-1001", "spellbook drop uses actual spell ID")
 click(control("+"))
 check(SPTouchBarsSpell7.shown, "add a spell button")
+check(SPTouchBarsDB.grid.x == 48 and SPTouchBarsDB.grid.y == 48 and SPTouchBarsDB.grid == SPTouchBarsAccount.grid,
+      "a first load starts the account-wide snap grid at 48 by 48")
+-- The drags below are on an 80 grid.
+SPTouchBarsEditorGridX:SetValue(80); SPTouchBarsEditorGridY:SetValue(80)
+check(SPTouchBarsAccount.grid.x == 80 and SPTouchBarsAccount.grid.y == 80, "grid size changes save account-wide")
 mouse, cx, cy = true, SPTouchBarsSpell1.x, SPTouchBarsSpell1.y
 invoke(SPTouchBarsSpell1, "OnMouseDown", "LeftButton")
-cx, cy = 900, 400; tick()
+cx, cy = 880, 400; tick()
 mouse = false; invoke(SPTouchBarsSpell1, "OnMouseUp", "LeftButton")
-check(math.abs(SPTouchBarsDB.spells[1].x - 900 / 1366) < 0.001, "individual position saved")
+check(math.abs(SPTouchBarsDB.spells[1].x - 880 / 1366) < 0.001, "individual position saved")
+-- Grid snap, on by default: dragged circles land their centres on the lines, which show while editing.
+check(SPTouchBarsGrid.shown and SPTouchBarsGrid.lineCount == math.floor(1365 / 80) + math.floor(767 / 80),
+      "editing draws the snap grid's vertical and horizontal lines")
+local function dragSpell(x, y)
+    mouse, cx, cy = true, SPTouchBarsSpell1.x, SPTouchBarsSpell1.y
+    invoke(SPTouchBarsSpell1, "OnMouseDown", "LeftButton")
+    cx, cy = x, y; tick()
+    mouse = false; invoke(SPTouchBarsSpell1, "OnMouseUp", "LeftButton")
+end
+dragSpell(905, 433)
+check(SPTouchBarsSpell1.x == 880 and SPTouchBarsSpell1.y == 400, "a dragged spell circle snaps to the nearest grid crossing")
+SPTouchBarsEditorGridX:SetValue(100)
+dragSpell(905, 433)
+check(SPTouchBarsDB.grid.x == 100 and SPTouchBarsSpell1.x == 900 and SPTouchBarsSpell1.y == 400,
+      "column width and row height are separate")
+click(SPTouchBarsEditorGridEnabled)
+check(not SPTouchBarsDB.grid.enabled and not SPTouchBarsGrid.shown, "the grid turns off, and its lines go")
+dragSpell(905, 433)
+check(SPTouchBarsSpell1.x == 905 and SPTouchBarsSpell1.y == 433, "with the grid off, circles go exactly where dragged")
+click(SPTouchBarsEditorGridEnabled); SPTouchBarsEditorGridX:SetValue(80); dragSpell(880, 400)
 click(SPTouchBarsEditorSpells:IsShown() and SPTouchBarsEditorSelectedSizeIncrease or SPTouchBarsEditorUtility:IsShown() and SPTouchBarsEditorUtilitySizeIncrease or SPTouchBarsEditorControlSizeIncrease)
-check(SPTouchBarsSpell1.w == 104 and SPTouchBarsSpell2.w == 68, "only selected button resized")
+check(SPTouchBarsSpell1.w == 80 and SPTouchBarsSpell2.w == 76, "only selected button resized")
 check(SPTouchBarsSpell1.active.shown and not SPTouchBarsSpell2.active.shown, "selection highlights only selected spell")
 tick()
 check(SPTouchBarsSpell1.active.shown, "periodic icon updates retain selection")
@@ -476,12 +508,34 @@ check(SPTouchBarsUtility1.w == 60 and SPTouchBarsDB.bindings[1].value == 1001 an
 click(SPTouchBarsEditorUtilitySpacingDecrease)
 check(SPTouchBarsDB.utilityLayout.spacing == 12, "spacing decreases independently")
 click(SPTouchBarsEditorUtilitySpacingIncrease)
+-- Vertical: the same two lines become two columns, filled top to bottom.
+click(SPTouchBarsEditorUtilityVertical)
+local v1x, v1y = SPTouchBarsUtility1:GetCenter()
+local v2x, v2y = SPTouchBarsUtility2:GetCenter()
+local v5x, v5y = SPTouchBarsUtility5:GetCenter()
+check(SPTouchBarsDB.utilityLayout.vertical and math.abs(v1x - v2x) < 0.001 and v2y < v1y
+      and math.abs(v5y - v1y) < 0.001 and v5x > v1x and SPTouchBarsUtility1.w == 60,
+      "vertical utility bar stacks top to bottom into columns at the same size")
+check(SPTouchBarsEditorUtilityRowsDecrease and SPTouchBarsDB.utilityLayout.rows == 2, "vertical keeps the line count as columns")
+click(SPTouchBarsEditorUtilityVertical)
+local h1x, h1y = SPTouchBarsUtility1:GetCenter()
+local h2x, h2y = SPTouchBarsUtility2:GetCenter()
+check(not SPTouchBarsDB.utilityLayout.vertical and h2x > h1x and math.abs(h2y - h1y) < 0.001, "turning vertical off restores rows")
 mouse, cx, cy = true, SPTouchBarsTarget:GetCenter()
 invoke(SPTouchBarsTarget, "OnMouseDown", "LeftButton")
-cx, cy = 700, 300; tick()
+cx, cy = 705, 310; tick()
+mouse = false; invoke(SPTouchBarsTarget, "OnMouseUp", "LeftButton")
+check(SPTouchBarsTarget.x == 720 and SPTouchBarsTarget.y == 320, "Target snaps to the grid like the spell circles")
+mouse, cx, cy = true, SPTouchBarsInteract:GetCenter()
+invoke(SPTouchBarsInteract, "OnMouseDown", "LeftButton")
+cx, cy = 795, 395; tick()
+mouse = false; invoke(SPTouchBarsInteract, "OnMouseUp", "LeftButton")
+check(SPTouchBarsInteract.x == 800 and SPTouchBarsInteract.y == 400, "Interact snaps to the grid as well")
+mouse, cx, cy = true, SPTouchBarsTarget:GetCenter()
+invoke(SPTouchBarsTarget, "OnMouseDown", "LeftButton")
 mouse = false; invoke(SPTouchBarsTarget, "OnMouseUp", "LeftButton")
 click(SPTouchBarsEditorSpells:IsShown() and SPTouchBarsEditorSelectedSizeIncrease or SPTouchBarsEditorUtility:IsShown() and SPTouchBarsEditorUtilitySizeIncrease or SPTouchBarsEditorControlSizeIncrease)
-check(SPTouchBarsTarget.w == 68 and SPTouchBarsInteract.w == 64 and SPTouchBarsTarget.x == 700,
+check(SPTouchBarsTarget.w == 68 and SPTouchBarsInteract.w == 64 and SPTouchBarsTarget.x == 720,
       "standalone target control moves and resizes independently")
 check(SPTouchBarsTarget.active.shown and not SPTouchBarsUtility1.active.shown, "selection moves to target control")
 click(SPTouchBarsEditorClear)
@@ -513,6 +567,23 @@ click(SPTouchBarsEditorUtilityCountDecrease)
 check(SPTouchBarsDB.utilityCount == 7 and not SPTouchBarsUtility8.shown, "utility count control hides excess icons")
 click(SPTouchBarsEditorUtilityCountIncrease)
 check(SPTouchBarsUtility8.shown and SPTouchBarsDB.bindings[68].value == 1111, "raising utility count restores assignments")
+-- Up to 30 utility icons on keys 61-90, clear of every spell layer, in a 10 by 3 block.
+SPTouchBarsDB.utilityCount = 29
+click(SPTouchBarsEditorUtilityCountIncrease); click(SPTouchBarsEditorUtilityCountIncrease)
+click(SPTouchBarsEditorUtilityRowsIncrease)
+check(SPTouchBarsDB.utilityCount == 30 and SPTouchBarsDB.utilityLayout.rows == 3 and SPTouchBarsUtility30.shown
+      and SPTouchBarsUtility30:GetAttribute("binding") == 90, "the utility bar goes up to 30 icons, on keys 61-90")
+drop(SPTouchBarsUtility30, { "item", 2222 })
+check(SPTouchBarsDB.bindings[90].value == 2222 and SPTouchBarsDB.bindings[30] == nil, "the 30th icon keeps its own assignment")
+local c1x, c1y = SPTouchBarsUtility1:GetCenter()
+local c10x, c10y = SPTouchBarsUtility10:GetCenter()
+local c11x, c11y = SPTouchBarsUtility11:GetCenter()
+check(c10y == c1y and c10x > c1x and math.abs(c11x - c1x) < 0.001 and c11y < c1y, "30 icons in 3 rows make 10 columns")
+SPTouchBarsDB.bindings[90] = nil
+SPTouchBarsDB.utilityCount = 9; click(SPTouchBarsEditorUtilityCountDecrease)
+click(SPTouchBarsEditorUtilityRowsDecrease)
+check(SPTouchBarsDB.utilityCount == 8 and SPTouchBarsDB.utilityLayout.rows == 2 and not SPTouchBarsUtility9.shown,
+      "back to 8 icons in 2 rows")
 click(control("Default bars: hidden"))
 check(MainActionBar:GetParent() == UIParent and MainActionBar:IsShown(), "show restores original native parent")
 click(control("Default bars: shown"))
@@ -694,6 +765,8 @@ event("PLAYER_LOGOUT")
 check(temporaryInteractMode == nil, "logout/reload releases our temporary interaction mode")
 dofile(path); event("PLAYER_LOGIN")
 check(SPTouchBarsDB.spells[1].x == savedX and SPTouchBarsDB.bindings[1].value == 1001, "saved layout and private assignments survive reload")
+check(SPTouchBarsDB.grid == SPTouchBarsAccount.grid and SPTouchBarsDB.grid.x == 80 and SPTouchBarsDB.grid.y == 80,
+      "a saved grid size wins over the defaults after a reload")
 check(SPTouchBarsDB.utilityLayout == savedLayout and SPTouchBarsDB.utilityLayout.rows == 2
     and SPTouchBarsDB.utilityLayout.size == 60 and SPTouchBarsDB.utilityLayout.spacing == 14
     and SPTouchBarsDB.controls.target.x == targetX,
@@ -822,6 +895,24 @@ event("PLAYER_LOGOUT"); dofile(path); event("PLAYER_LOGIN")
 check(SPTouchBarsDB.appearance.spells.outlineColor.r == 1 and SPTouchBarsDB.appearance.spells.outlineAlpha == 0.5, "outline RGB and opacity survive reload")
 click(control("Reset appearance"))
 check(SPTouchBarsDB.appearance.spells.outlineColor == nil and SPTouchBarsDB.appearance.spells.outlineAlpha == 1, "appearance reset restores defaults")
+-- Icon opacity fades the spell art separately from the outline, persists, and resets.
+SPTouchBarsSpellsIconOpacity:SetValue(40)
+check(SPTouchBarsDB.appearance.spells.iconAlpha == 0.4 and SPTouchBarsSpell1.icon.alpha == 0.4
+      and SPTouchBarsSpell1.rim.color[4] == 1 and SPTouchBarsUtility1.icon.alpha ~= 0.4,
+      "icon opacity fades spell icons only, leaving outlines and utility alone")
+event("PLAYER_LOGOUT"); dofile(path); event("PLAYER_LOGIN")
+check(SPTouchBarsDB.appearance.spells.iconAlpha == 0.4 and SPTouchBarsSpell1.icon.alpha == 0.4, "icon opacity survives reload")
+click(control("Reset appearance"))
+check(SPTouchBarsDB.appearance.spells.iconAlpha == 1 and SPTouchBarsSpell1.icon.alpha == 1, "appearance reset restores icon opacity")
+-- Button opacity fades whole spell buttons plus Interact and Target, in combat too, not utility.
+combat = true; updateDrivers(); event("PLAYER_REGEN_DISABLED")
+SPTouchBarsSpellsButtonOpacity:SetValue(30)
+check(SPTouchBarsDB.appearance.spells.buttonAlpha == 0.3 and SPTouchBarsSpell1.alpha == 0.3
+      and SPTouchBarsInteract.alpha == 0.3 and SPTouchBarsTarget.alpha == 0.3 and SPTouchBarsUtility1.alpha ~= 0.3,
+      "button opacity makes spell, Interact, and Target buttons see-through in combat")
+combat = false; updateDrivers(); event("PLAYER_REGEN_ENABLED")
+click(control("Reset appearance"))
+check(SPTouchBarsDB.appearance.spells.buttonAlpha == 1 and SPTouchBarsSpell1.alpha == 1, "appearance reset restores button opacity")
 -- Appearance groups must not share state or textures.
 local utilityPage, spellPage = "SPTouchBarsUtilityOptions", "SPTouchBarsSpellsOptions"
 local function option(text, parent) return control(text, nil, parent) end
@@ -882,6 +973,24 @@ check(SPTouchBarsSpell12.shown, "switching back restores assigned slot")
 combat = false; updateDrivers(); event("PLAYER_REGEN_ENABLED")
 SPTouchBarsDB.count = oldCount
 SPTouchBarsDB.bindings[12] = nil; event("DISPLAY_SIZE_CHANGED")
+-- Circles 13-30 take keys 91-180, 18 per layer after the old ones, so circles 1-12 keep theirs.
+SPTouchBarsDB.count = 29
+click(SPTouchBarsEditorSpellCountIncrease); click(SPTouchBarsEditorSpellCountIncrease)
+check(SPTouchBarsDB.count == 30, "the spell button count goes up to 30")
+SPTouchBarsDB.bindings[108] = { kind = "spell", value = 1030 }
+event("DISPLAY_SIZE_CHANGED")
+check(SPTouchBarsSpell30.shown and SPTouchBarsSpell30:GetAttribute("binding") == 108
+      and SPTouchBarsSpell30:GetAttribute("spell") == 1030 and SPTouchBarsSpell13:GetAttribute("binding") == 91
+      and SPTouchBarsSpell12:GetAttribute("binding") == 12, "the 30th spell circle has its own key past the old ones")
+combat = true; updateDrivers(); event("PLAYER_REGEN_DISABLED")
+shift = true; updateDrivers()
+check(not SPTouchBarsSpell30.shown and SPTouchBarsSpell30:GetAttribute("binding") == 126,
+      "circle 30 has its own, empty, Shift-layer key")
+shift = false; updateDrivers()
+check(SPTouchBarsSpell30.shown, "circle 30 returns with the base layer")
+combat = false; updateDrivers(); event("PLAYER_REGEN_ENABLED")
+SPTouchBarsDB.count = oldCount
+SPTouchBarsDB.bindings[108] = nil; event("DISPLAY_SIZE_CHANGED")
 -- Map uses a native world-map toggle, and shares normal move/resize/persistence behavior.
 check(SPTouchBarsMap.shown and SPTouchBarsMap.icon.mask and SPTouchBarsMap.w == 44,
       "map is a full circular touch button near the minimap")
@@ -925,7 +1034,7 @@ check(not SPTouchBarsUtility1.shown and SPTouchBarsDB.controls.map.x == mapX and
 click(control("Edit layout"))
 click(SPTouchBarsTabspells)
 check(SPTouchBarsEditorSpells:IsShown() and not SPTouchBarsEditorUtility:IsShown()
-      and SPTouchBarsEditor.w == 320 and SPTouchBarsEditor.h == 420, "compact spell inspector replaces the tall editor")
+      and SPTouchBarsEditor.w == 320 and SPTouchBarsEditor.h == 468, "compact spell inspector (with its Grid snap row) replaces the tall editor")
 check(SPTouchBarsEditorDone.fontString and SPTouchBarsEditorDone.template == "BackdropTemplate",
       "editor uses native font strings and matte frames instead of red panel buttons")
 local beforeSpellSize, beforeUtilitySize = SPTouchBarsDB.spells[1].size, SPTouchBarsDB.utilityLayout.size
@@ -941,7 +1050,7 @@ check(SPTouchBarsDB.spells[1].size == 112 and SPTouchBarsDB.spells[2].size == ot
       "native size slider changes only the inspected spell")
 click(SPTouchBarsUtility1)
 check(SPTouchBarsEditorUtility:IsShown() and not SPTouchBarsEditorSpells:IsShown()
-      and SPTouchBarsEditor.h == 500, "selecting a utility icon switches to the shared grid inspector")
+      and SPTouchBarsEditor.h == 544, "selecting a utility icon switches to the shared grid inspector")
 SPTouchBarsEditorUtilitySize:SetValue(88)
 check(SPTouchBarsDB.utilityLayout.size == 88 and SPTouchBarsUtility1.w == SPTouchBarsUtility8.w,
       "native utility slider resizes the complete grid")
@@ -1009,4 +1118,38 @@ click(SPTouchBarsTabspells); click(SPTouchBarsSpell1); SPTouchBarsEditorSelected
 click(SPTouchBarsEditorUndo)
 check(SPTouchBarsDB.spells[1].size == sessionSize, "reopening the editor creates a fresh Undo baseline")
 click(SPTouchBarsEditorDone)
-print("SPTouchBars: ok (native selection inspector, sliders, safe preview, session Undo, independent appearance/glow, secure empty-slot and bar visibility, map control, transparent arrows, quest steps, manual rewards, press feedback, modifier layers, utility spacing, private assignments, native/pet bars, combat, persistence)")
+
+-- The zoom slider: right is closer. It follows the camera when idle and sets the distance when moved.
+check(SPTouchBarsZoom.shown and SPTouchBarsZoom.w == 140 and not SPTouchBarsZoomMover.shown,
+      "the zoom slider is shown at its default length, with no move cover outside editing")
+cameraDistance = 28.5
+for _ = 1, 6 do tick() end
+check(math.abs(SPTouchBarsZoom:GetValue()) < 0.001, "an idle zoom slider follows the camera out to its farthest")
+SPTouchBarsZoom:SetValue(1)
+check(cameraDistance == 0, "sliding fully right zooms all the way in")
+SPTouchBarsZoom:SetValue(0.5)
+check(math.abs(cameraDistance - 14.25) < 0.001, "sliding halfway sets half the farthest distance, from the last target")
+combat = true; updateDrivers(); event("PLAYER_REGEN_DISABLED")
+SPTouchBarsZoom:SetValue(1)
+check(cameraDistance == 0, "the zoom slider works in combat")
+combat = false; updateDrivers(); event("PLAYER_REGEN_ENABLED")
+click(control("Edit layout")); click(SPTouchBarsTabcontrols)
+check(SPTouchBarsZoomMover.shown, "editing covers the zoom slider so a drag moves it")
+SPTouchBarsEditorZoomWidth:SetValue(200)
+check(SPTouchBarsDB.zoom.width == 200 and SPTouchBarsZoom.w == 200, "the inspector sets the zoom slider's length")
+click(SPTouchBarsEditorEnableZoom)
+check(not SPTouchBarsDB.zoom.enabled and not SPTouchBarsZoom.shown, "the inspector hides the zoom slider")
+click(SPTouchBarsEditorEnableZoom)
+click(SPTouchBarsEditorDone)
+check(SPTouchBarsZoom.shown and not SPTouchBarsZoomMover.shown, "Done shows the zoom slider again and removes the cover")
+-- Reset positions asks for a second tap before it changes anything.
+click(control("Edit layout"))
+SPTouchBarsDB.utilityLayout.spacing = 30
+click(SPTouchBarsEditorResetPositions)
+check(SPTouchBarsDB.utilityLayout.spacing == 30 and SPTouchBarsEditorResetPositions.text == "Tap again to reset all positions",
+      "the first tap on Reset positions only asks to confirm")
+click(SPTouchBarsEditorResetPositions)
+check(SPTouchBarsDB.utilityLayout.spacing == 10 and SPTouchBarsEditorResetPositions.text == "Reset positions",
+      "the second tap resets the positions and re-arms the safety")
+click(SPTouchBarsEditorDone)
+print("SPTouchBars: ok (native selection inspector, sliders, safe preview, session Undo, independent appearance/glow, secure empty-slot and bar visibility, map control, transparent arrows, quest steps, manual rewards, press feedback, modifier layers, utility spacing, private assignments, native/pet bars, combat, persistence, zoom slider)")

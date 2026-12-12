@@ -245,7 +245,8 @@ with the game's own render scale at 50%: a sharp UI, and in the world 60 fps at 
 thermal nominal (first 90 s), about 1x's cost. A longer run, about 10 minutes in Stormwind (not
 busy, on battery): 60 fps throughout (worst frame ~22 ms, none over 50 ms), 8.7–13.1 ms GPU per frame
 (average 10.7), footprint peak 1.72 GB, thermal nominal the whole time and the back no warmer than
-the room. The client paces itself at 60 fps, so the iPhone needs no frame cap.
+the room. That 60 was iOS's limit for iPhone apps; Settings > Display > High Frame Rate now lifts it
+on a ProMotion iPhone (off by default, for the heat).
 
 Memory isn't a limit for Classic Era. Touch (tap to click, drag), a Bluetooth keyboard (including
 chat) and backgrounding to Settings and back all work. Found along the way:

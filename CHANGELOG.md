@@ -8,6 +8,61 @@ All notable changes to Slashplayed are documented here. The format is based on
 
 ### Added
 
+- ESC and Layout buttons: tap ESC to press Esc (closes windows, clears your target, then opens the
+  game menu), or Layout to open the touch-bar editor.
+- A camera zoom slider under the minimap (Forever): slide right to zoom in, left to zoom out. Its
+  length, and whether it shows, are in the touch-bar layout editor's Controls tab.
+- An on-screen keyboard: tap Chat for a text bar with the iPhone keyboard (dictation and paste work
+  in it). Chat sends a message or /command, Type types into the game text box you tapped, and Paste
+  pastes the clipboard into it, for a long addon import code. Quick picks under it wrap into rows,
+  with no scrolling: channels first (Say, Party, Guild, Raid, Whisper, Trade, and more), which point
+  the line at one, then common commands (/sit, /sleep, /dance, /roll, and more) that run in one tap,
+  then phrases like gg, ty, or inv that add to the line.
+- Grid snap for spell circles, Interact, and Target in the touch-bar layout editor (Spells > Grid
+  snap): they snap to faint guide lines, 48 by 48 to start, with separate column and row sizes that
+  every character shares, and it can be turned off.
+- Lock Controls in Settings > Touch: R, the joystick, and the keyboard keys keep working but can't
+  be dragged out of place.
+- Copy and paste in the game's text boxes: Cmd+V pastes from the device's clipboard (an addon's
+  import code, a macro), and Cmd+C copies to it.
+- Auctionator, HealBot Continued, and RestedXP Guides download automatically on first launch, as
+  Bagnon does, and OneForAll for Forever. Layer-Swap (/ls) downloads for Forever, Classic Era, and
+  Anniversary: one click swaps your layer, and it hosts swaps for other players until you turn
+  Host off. For Forever, BetterSwingTimer restyles the game's own swing timer, and Hide Quest
+  Tracker hides the quest objectives list; /hqt, also a chat shortcut, toggles it. Forever also
+  gets SpellActivationOverlay (proc alerts), ShieldBoard (/sboard), Arcane Blast Bar (/abb), and
+  Right Click Mage Scrolls. Questie (quest markers on the map and minimap) downloads for Classic
+  Era, TBC Anniversary, MoP Classic, and Forever. OpenMap (a seamless, zoomable world map; /openmap)
+  downloads for Forever and Retail: tap a place to zoom in, right-click (hold R, tap) to zoom out.
+- Reset positions in the layout editor asks for a second tap ("Tap again to reset all positions")
+  before it moves anything, so a stray tap can't undo a layout. It cancels itself after a few seconds.
+- Keyboard buttons can shrink to half their default size: the Button Size slider now goes down
+  to 29%. The R (right-click) button's size slider goes down to 29% too.
+- An on-screen Scroll Wheel (Settings > Controls > Keyboard Buttons), a tall pill with grooves that
+  roll under your finger and a haptic tick per notch: drag a finger up or down on it
+  to scroll like a mouse wheel, so the camera zooms, or OpenMap's map zooms when you last tapped the
+  map. Rest a finger on it for a moment, then drag, to move it (not while Lock Controls is on). It starts
+  hidden.
+- A Vertical switch for the utility bar in Edit layout: buttons stack top to bottom, and Rows
+  becomes Columns, so the bar can run up the side of the screen.
+- Button opacity and Icon opacity for spell circles, Interact, Target, and the utility bar, next to
+  Outline opacity in the layout editor's Border & glow page and the Spell buttons and Utility bar
+  settings pages. Button opacity makes the whole button see-through so the game shows behind it,
+  even in combat; Icon opacity fades only the spell art. Edit layout keeps buttons at least half
+  visible so they can still be found.
+- A Tab keyboard button (Settings > Controls > Keyboard Buttons), like Ctrl and Alt: tap it for
+  whatever Tab is bound to in the game, hold it to keep Tab down, and drag it to move it. It
+  starts hidden.
+- A Look Speed setting, 0.5× to 8×, for turning the camera with a finger, which now turns twice as
+  fast by default.
+- High Frame Rate in Settings > Display, on a ProMotion iPhone: the game can run at up to 120 fps
+  instead of 60 (raise its own frame-rate limit too). Off by default, since it runs hotter; an iPad
+  keeps its uncapped 120.
+- A two-line performance overlay in the top-left corner of the game: frame rate, GPU and CPU use,
+  then memory and heat (iOS's thermal state), updated every second. Turn it off in Settings >
+  Display.
+
+
 - Slashplayed Enhanced fork documentation, bringing the iPad interaction and UI improvements together
   with source-build instructions and clear credit to the original project.
 
@@ -53,8 +108,22 @@ All notable changes to Slashplayed are documented here. The format is based on
   and Settings > Controls > Right-click Button has a size slider, plus options to hide it or reset
   its position.
 
+### Changed
+
+- New touch-bar layouts start with every spell circle at 76; saved layouts keep their sizes.
+- The touch-bar utility bar holds up to 30 icons, up from 12: set Rows to 3 for a 10 by 3 block.
+- Up to 30 touch-bar spell circles, up from 12 (Spells > Spell buttons). Circles 1 to 12 keep
+  their spells on every layer; the new ones start empty in columns to the left.
+- Space is now a square that works like Ctrl, Alt, and Shift: hold to press, drag to move.
+- The on-screen buttons, joystick, and R are more see-through, so the game shows behind them.
+- Smaller defaults for phones: the joystick at 69% and R and the keyboard buttons at 58%.
+
 ### Fixed
 
+- OpenMap and Questie install. OpenMap's download (226 MB, 589 MB unpacked) was over the
+  installer's limit, so it was fetched again and dropped on every launch; Questie was refused for a
+  folder whose only TOCs are flavor-named. Large addons now unpack a file at a time, and a launch
+  with every addon file in place skips them, so starting the game doesn't slow down.
 - SPTouchBars enables nearby NPC and corpse interaction for touch/mouse input while Interact is
   available, instead of relying on a gamepad-only default that required manually selecting a target.
   The override is temporary and can be turned off in the addon's settings.

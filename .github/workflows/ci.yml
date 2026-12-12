@@ -9,10 +9,11 @@
 # to pull_request_target.
 name: CI
 
+# This fork runs CI only when started by hand (Actions > CI > Run workflow, or
+# `gh workflow run ci.yml --ref <branch>`), alongside a prerelease build: GitHub pauses a fork's
+# workflows when its Actions usage gets large, and a full run on every push doubled it.
 on:
-  pull_request:
-  push:
-    branches: [main, enhanced]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -135,7 +136,9 @@ jobs:
 
   thumb-input-test:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
+    # Skipped on forks: GitHub's simulator never connects the virtual controller, so the run stopped
+    # at the joystick check every time, before the keyboard and chat checks after it, and failed CI.
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' && !github.event.repository.fork }}
     runs-on: xcode-27
     timeout-minutes: 10
     steps:
@@ -331,6 +334,10 @@ jobs:
 
       - name: Fetch zsign's source
         run: scripts/build-zsign.sh source
+
+      # The window's title face, which package.sh puts beside it unchanged.
+      - name: Fetch the window's font
+        run: scripts/fetch-font.sh
 
       - name: Test slashplayed-companion
         working-directory: apps/companion-rs

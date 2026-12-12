@@ -39,10 +39,10 @@ addon and reloading restores WoW's normal bars.
 - The selected control turns teal. **Button size** or **Selected control size** adjusts just that
   button, from 44 to 140 UI units, using a slider or the adjacent minus/plus buttons. With no
   selection, the panel says **Select a button to resize**. Spell count
-  runs from 1 to 12. Size depends on WoW's UI scale.
+  runs from 1 to 30. Size depends on WoW's UI scale.
 - Selecting a utility icon highlights the whole grid. **Utility buttons**, **Rows**, **Icon size**,
   and **Spacing** configure the grid; dragging any utility icon moves the group. Utility count can
-  be 0 to 12. Spacing adjusts both axes from 0 to 48 UI units. Shrinking the count keeps assignments.
+  be 0 to 30 (set **Rows** to 3 for a 10 by 3 block). Spacing adjusts both axes from 0 to 48 UI units. Shrinking the count keeps assignments.
   Crowded grids reduce displayed spacing to fit useful touch targets on screen.
 - **Layer: Set 1** cycles through Set 1, Shift, Alt, Ctrl, and Set 2 for assignment without holding
   keyboard keys. Utility assignments stay on their own shared layer.
@@ -181,6 +181,14 @@ Shrinking the configured count still removes the excess slots from the editor.
 **Map: on/off** on the main addon settings page controls a separate world-map button. It starts just
 outside the minimap, opens/closes WoW's world map, and can be dragged and resized in Edit layout like
 Interact and Target. Editing selects the button without opening the map.
+
+**Grid snap** (Spells tab > Grid snap): while editing, dragged spell circles, Interact, and Target snap their centres to faint
+vertical and horizontal guide lines, 48 by 48 to start. Set the column width and row height separately,
+or turn it off. The grid size is saved for the whole account, so every character shares it.
+
+A **zoom slider** sits under the minimap: slide right to zoom the camera in, left to zoom out (a touch
+can't turn the scroll wheel). It follows the camera when you zoom another way. In Edit layout, drag it to
+move it; the Controls tab turns it on or off and sets its length. Reset positions puts it back.
 
 The set switch uses smooth, rounded arrows drawn from an original SVG, inside a hollow circular border with a light 12% tint
 and a larger centered set/modifier label. The icon scales with the button size and tints on selection or press.

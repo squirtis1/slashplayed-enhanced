@@ -4,11 +4,17 @@
 #import <UIKit/UIKit.h>
 #include <math.h>
 
+// Settings > Touch > Lock Controls: R, the joystick, and the keyboard keys still work but don't move, so a
+// thumb that slides while holding one can't drag it off. Read at each touch, so it needs no relayout.
+static NSString *const sp_controls_locked_key = @"sp_controls_locked";
+static BOOL sp_controls_locked(void) { return [NSUserDefaults.standardUserDefaults boolForKey:sp_controls_locked_key]; }
+
 static NSString *const sp_thumb_enabled_key = @"sp_thumb_enabled";
 static NSString *const sp_thumb_position_key = @"sp_thumb_position";
 static NSString *const sp_thumb_size_key = @"sp_thumb_size";
 // Keep the default and limits in step with Settings > Touch (spsettings.swift).
-static const CGFloat sp_thumb_default_size = 76, sp_thumb_min_size = 44, sp_thumb_max_size = 152;
+// 44 is the slider's 58% (of 76, the original default), sized for a phone.
+static const CGFloat sp_thumb_default_size = 44, sp_thumb_min_size = 22, sp_thumb_max_size = 152;
 
 @interface SPThumbButton : UIControl
 - (void)layoutInRect:(CGRect)rect;
@@ -51,8 +57,8 @@ static const CGFloat sp_thumb_default_size = 76, sp_thumb_min_size = 44, sp_thum
     [super setHighlighted:highlighted];
     UIColor *gold = [UIColor colorWithRed:0.78 green:0.73 blue:0.59 alpha:1];
     self.backgroundColor = highlighted ? [gold colorWithAlphaComponent:0.95]
-                                      : [UIColor colorWithWhite:0.06 alpha:0.65];
-    self.layer.borderColor = [gold colorWithAlphaComponent:highlighted ? 1 : 0.7].CGColor;
+                                      : [UIColor colorWithWhite:0.06 alpha:0.16];  // faint at rest; solid when held
+    self.layer.borderColor = [gold colorWithAlphaComponent:highlighted ? 1 : 0.35].CGColor;
     _label.textColor = highlighted ? [UIColor colorWithWhite:0.06 alpha:1] : gold;
     self.accessibilityValue = highlighted ? @"Held" : @"Released";
 }
@@ -126,6 +132,7 @@ static BOOL sp_thumb_touch_active(UITouch *touch) {
     CGFloat dx = at.x - _fingerStart.x, dy = at.y - _fingerStart.y;
     // A resting thumb can drift slightly without relocating the button.
     if (!_dragging && hypot(dx, dy) < 10) return;
+    if (!_dragging && sp_controls_locked()) return;
     _dragging = YES;
     self.center = [self clampedCenter:CGPointMake(_centerStart.x + dx, _centerStart.y + dy)];
     _position = CGPointMake(_centers.size.width ? (self.center.x - _centers.origin.x) / _centers.size.width : 0,

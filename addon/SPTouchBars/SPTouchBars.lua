@@ -1,7 +1,16 @@
 -- Assignments belong to this addon, never to WoW's action slots. Secure snippets select
 -- preloaded spell, item, or named-macro attributes when modifiers or sets change in combat.
 local ADDON = ...
-local MAX_BUTTONS, UTILITY_FIRST = 12, 61
+-- Private assignment keys. Spell circles 1-12 of layers 1-5 keep their original keys 1-60, and
+-- utility icons (the sixth bank) keep 61-90, so saved setups survive. Circles 13-30 came later and
+-- take 18 keys per layer after those, 91-180, rather than renumbering anything already saved.
+local MAX_BUTTONS, UTILITY_FIRST, MAX_UTILITY = 30, 61, 30
+local MAX_KEY = 90 + 5 * 18
+local function bindingKey(page, i)
+    if page == 6 then return UTILITY_FIRST - 1 + i end
+    if i <= 12 then return (page - 1) * 12 + i end
+    return 90 + (page - 1) * 18 + (i - 12)
+end
 local MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local db, header, utility, utilityGroup, panel, switch, controlsHeader
 local extras, refreshSettings = {}, nil
@@ -11,7 +20,7 @@ local handledQuests, questNPC = {}, nil
 local spells, tools = {}, {}
 local editing, selected, refreshPanel, editPage = false, nil, nil, 1
 local initialized, pendingInit = false, false
-local apply, defaultBarsContainer, openOutlinePicker
+local apply, defaultBarsContainer, openOutlinePicker, placeZoom, drawGrid
 local previewing, editSnapshot = false, nil
 local function isSelected(button)
     return editing and not previewing and selected and (selected == button or selected.kind == "utility" and button.kind == "utility")
@@ -38,9 +47,11 @@ local function defaultSpell(i)
     local offsets = { {0, 0}, {0, 140}, {-100, 100}, {-140, 0}, {-100, -100},
                       {0, -140}, {-240, 180}, {-240, 90}, {-240, 0}, {-240, -90},
                       {-240, -180}, {-330, 0} }
+    -- Circles 13-30 start in columns of six further left; most players place them by hand anyway.
+    local offset = offsets[i] or { -420 - math.floor((i - 13) / 6) * 90, 225 - (i - 13) % 6 * 90 }
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
-    return { x = 0.9 + offsets[i][1] / w, y = 0.5 + offsets[i][2] / h,
-             size = i == 1 and 100 or 68 }
+    return { x = 0.9 + offset[1] / w, y = 0.5 + offset[2] / h,
+             size = 76 }
 end
 local function defaultUtility(i)
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
@@ -61,7 +72,7 @@ local function loadSettings()
     if type(SPTouchBarsDB) ~= "table" then SPTouchBarsDB = defaults() end
     db = SPTouchBarsDB
     db.count = math.floor(number(db.count, 6, 1, MAX_BUTTONS))
-    db.utilityCount = math.floor(number(db.utilityCount, 8, 0, MAX_BUTTONS))
+    db.utilityCount = math.floor(number(db.utilityCount, 8, 0, MAX_UTILITY))
     db.bank = db.bank == 5 and 5 or 1
     -- Migrate the old all-or-nothing switch without changing anyone's enabled layers.
     if type(db.layers) ~= "table" then
@@ -85,6 +96,8 @@ local function loadSettings()
         end
         style.outlineAlpha = number(style.outlineAlpha, 1, 0, 1)
         style.glow = number(style.glow, 1, 0, 1)
+        style.iconAlpha = number(style.iconAlpha, 1, 0, 1)
+        style.buttonAlpha = number(style.buttonAlpha, 1, 0, 1)
         if type(style.outlineColor) == "table" then
             for _, key in ipairs({ "r", "g", "b" }) do
                 style.outlineColor[key] = number(style.outlineColor[key], 0.65, 0, 1)
@@ -102,7 +115,7 @@ local function loadSettings()
     if type(db.bindings) ~= "table" then db.bindings = {} end
     db.version = 5
     for key, entry in pairs(db.bindings) do
-        if type(key) ~= "number" or key < 1 or key > 72 or key % 1 ~= 0 or type(entry) ~= "table"
+        if type(key) ~= "number" or key < 1 or key > MAX_KEY or key % 1 ~= 0 or type(entry) ~= "table"
             or not ((entry.kind == "spell" or entry.kind == "item") and type(entry.value) == "number"
                     and entry.value > 0 and entry.value % 1 == 0
                 or entry.kind == "macro" and type(entry.value) == "string" and #entry.value > 0) then
@@ -124,7 +137,7 @@ local function loadSettings()
     end
     -- Collapse the old individually positioned utility icons into a shared grid, preserving its center.
     if type(db.utilityLayout) ~= "table" then
-        local x, y, count = 0, 0, math.max(db.utilityCount, 1)
+        local x, y, count = 0, 0, clamp(db.utilityCount, 1, 12)
         for i = 1, count do x = x + db.utility[i].x; y = y + db.utility[i].y end
         db.utilityLayout = { x = x / count, y = y / count, size = db.utility[1].size, rows = 1 }
     end
@@ -132,8 +145,9 @@ local function loadSettings()
     layout.x = number(layout.x, 0.5, 0, 1)
     layout.y = number(layout.y, 44 / UIParent:GetHeight(), 0, 1)
     layout.size = number(layout.size, 52, 44, 140)
-    layout.rows = math.floor(number(layout.rows, 1, 1, MAX_BUTTONS))
+    layout.rows = math.floor(number(layout.rows, 1, 1, MAX_UTILITY))
     layout.spacing = number(layout.spacing, 10, 0, 48)
+    layout.vertical = layout.vertical == true
     if type(db.controls) ~= "table" then db.controls = {} end
     for _, key in ipairs({ "interact", "target", "switch", "map" }) do
         local fallback = defaultControl(key)
@@ -144,6 +158,24 @@ local function loadSettings()
         config.enabled = config.enabled ~= false
         db.controls[key] = config
     end
+    -- Grid snap while editing: on by default, cell size in UI units. A preference rather than a
+    -- layout, so it's account-wide (SPTouchBarsAccount) and an alt starts with the same grid; the
+    -- first load adopts this character's saved grid, and defaults fill only what was never saved.
+    if type(SPTouchBarsAccount) ~= "table" then SPTouchBarsAccount = {} end
+    if type(SPTouchBarsAccount.grid) ~= "table" then
+        SPTouchBarsAccount.grid = type(db.grid) == "table" and db.grid or {}
+    end
+    db.grid = SPTouchBarsAccount.grid
+    db.grid.enabled = db.grid.enabled ~= false
+    db.grid.x = math.floor(number(db.grid.x, 48, 20, 200) + 0.5)
+    db.grid.y = math.floor(number(db.grid.y, 48, 20, 200) + 0.5)
+    -- The zoom slider: under the minimap until it's dragged somewhere (then x, y like the others).
+    if type(db.zoom) ~= "table" then db.zoom = {} end
+    db.zoom.enabled = db.zoom.enabled ~= false
+    db.zoom.width = number(db.zoom.width, 140, 80, 320)
+    if type(db.zoom.x) == "number" and type(db.zoom.y) == "number" then
+        db.zoom.x, db.zoom.y = number(db.zoom.x, 0.5, 0, 1), number(db.zoom.y, 0.5, 0, 1)
+    else db.zoom.x, db.zoom.y = nil, nil end
 end
 
 local function binding(button) return db.bindings[button:GetAttribute("binding")] end
@@ -185,7 +217,8 @@ local function updateButton(button)
     local spell, item, texture = content(entry)
     if readable(texture) then
         button.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
-        button.icon:SetAlpha(texture and 1 or 0)
+        button.hasIcon = texture and true or false
+        button.icon:SetAlpha(texture and db.appearance[button.kind == "utility" and "utility" or "spells"].iconAlpha or 0)
     end
     local usable, mana, range = true, false, nil
     if spell then
@@ -260,9 +293,15 @@ local function receive(button)
 end
 
 local function preload(button)
-    for page = 1, 6 do
-        local entry = db.bindings[(page - 1) * MAX_BUTTONS + button.index]
+    -- The utility header only ever shows the sixth bank, and spell circles only layers 1-5.
+    local first, last = 1, 5
+    if button.kind == "utility" then first, last = 6, 6 end
+    for page = first, last do
+        local entry = db.bindings[bindingKey(page, button.index)]
         button:SetAttribute("binding-type-" .. page, entry and entry.kind)
+        -- Each layer's key, worked out here, so the page snippet only copies preloaded attributes as
+        -- it always had: the build that computed the key in the snippet left both bars stuck showing.
+        button:SetAttribute("binding-key-" .. page, bindingKey(page, button.index))
         for _, kind in ipairs({ "spell", "item", "macro" }) do
             local value
             if entry and entry.kind == kind then value = kind == "item" and ("item:" .. entry.value) or entry.value end
@@ -323,6 +362,18 @@ local function paintButton(button)
         glow:SetVertexColor(r, g, b, (0.025 + i * 0.02) * intensity * alpha * style.glow)
     end
     if button.translucent then button.face:SetVertexColor(0.2, 0.48, 0.52, 0.12) end
+    -- Icon opacity is a texture alpha, so the slider stays live in combat; empty slots stay clear.
+    local faded = button.kind == "spells" or button.kind == "utility"
+        or button.kind == "controls" and (button.index == "interact" or button.index == "target")
+    if faded and button.icon then
+        button.icon:SetAlpha(button.hasIcon == false and 0 or style.iconAlpha)
+    end
+    -- Button opacity makes the whole button see-through (face, ring, icon, text). Frame alpha is
+    -- not a protected change, so it updates in combat; Edit layout keeps at least half so a fully
+    -- transparent button can still be found and moved.
+    if faded then
+        button:SetAlpha(editing and not previewing and math.max(style.buttonAlpha, 0.5) or style.buttonAlpha)
+    end
     if button.arrowGlyph then
         -- Keep the glyph legible independently of the translucent shell.
         local ar, ag, ab = 0.82, 0.93, 0.94
@@ -380,8 +431,11 @@ end
 local function layoutUtility()
     local config = db.utilityLayout
     local count = math.max(db.utilityCount, 1)
-    local rows = math.min(config.rows, count)
-    local columns = math.ceil(count / rows)
+    -- config.rows counts lines across the bar: rows when horizontal, columns when vertical, so
+    -- flipping the bar turns a 2-row strip into a 2-column tower with the same setting.
+    local lines = math.min(config.rows, count)
+    local rows, columns = lines, math.ceil(count / lines)
+    if config.vertical then rows, columns = columns, lines end
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     -- Reduce spacing only when needed to retain useful touch targets on a smaller display.
     local gap = math.min(config.spacing,
@@ -400,7 +454,9 @@ local function layoutUtility()
     for i, button in ipairs(tools) do
         button:ClearAllPoints()
         button:SetSize(size, size)
+        -- Horizontal fills left to right, then down; vertical fills top to bottom, then right.
         local column, row = (i - 1) % columns, math.floor((i - 1) / columns)
+        if config.vertical then column, row = math.floor((i - 1) / rows), (i - 1) % rows end
         button:SetPoint("CENTER", utilityGroup, "CENTER",
             -width / 2 + size / 2 + column * (size + gap), height / 2 - size / 2 - row * (size + gap))
     end
@@ -435,8 +491,15 @@ local function makeEditable(button)
         if InCombatLockdown() or not editing or not IsMouseButtonDown("LeftButton") then stopMoving(self); return end
         local x, y = GetCursorPosition()
         local scale, config = UIParent:GetEffectiveScale(), configFor(self)
-        config.x = (x / scale + self.dragX) / UIParent:GetWidth()
-        config.y = (y / scale + self.dragY) / UIParent:GetHeight()
+        local cx, cy = x / scale + self.dragX, y / scale + self.dragY
+        -- Spell circles, Interact, and Target snap their centers to the grid's lines, counted from the
+        -- screen's bottom left, so the whole right-hand cluster lines up.
+        local snaps = self.kind == "spells" or self.kind == "controls" and (self.index == "interact" or self.index == "target")
+        if snaps and db.grid.enabled then
+            cx = math.floor(cx / db.grid.x + 0.5) * db.grid.x
+            cy = math.floor(cy / db.grid.y + 0.5) * db.grid.y
+        end
+        config.x, config.y = cx / UIParent:GetWidth(), cy / UIParent:GetHeight()
         if self.kind == "utility" then layoutUtility() else position(self) end
     end)
     button:HookScript("OnMouseDown", function(self, mouse)
@@ -460,7 +523,7 @@ local function createButton(parent, kind, index)
     button:RegisterForClicks("AnyDown", "AnyUp")
     -- Fix the activation edge per button; a user's ActionButtonUseKeyDown CVar cannot suppress taps.
     button:SetAttribute("useOnKeyDown", true)
-    button:SetAttribute("binding", (kind == "spells" and 0 or UTILITY_FIRST - 1) + index)
+    button:SetAttribute("binding", bindingKey(kind == "spells" and 1 or 6, index))
     skinButton(button, kind == "utility")
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetPoint("TOPLEFT", 6, -6)
@@ -718,7 +781,7 @@ local PAGE_SNIPPET = [[
     if page == 0 then page = self:GetAttribute("bank") or 1 end
     if self:GetAttribute("editing") then page = self:GetAttribute("editpage") or page end
     self:SetAttribute("activepage", page)
-    for i = 1, 12 do
+    for i = 1, self:GetAttribute("buttons") or 12 do
         local button = self:GetFrameRef("button" .. i)
         local kind = button:GetAttribute("binding-type-" .. page)
         local visible = button:GetAttribute("configured") and
@@ -731,7 +794,7 @@ local PAGE_SNIPPET = [[
         button:SetAttribute("spell", button:GetAttribute("binding-spell-" .. page))
         button:SetAttribute("item", button:GetAttribute("binding-item-" .. page))
         button:SetAttribute("macro", button:GetAttribute("binding-macro-" .. page))
-        button:SetAttribute("binding", (page - 1) * 12 + i)
+        button:SetAttribute("binding", button:GetAttribute("binding-key-" .. page))
     end
 ]]
 local COMBAT_SNIPPET = [[
@@ -786,6 +849,8 @@ apply = function()
     if refreshPanel then refreshPanel() end
     updateDefaultBars()
     updateInteractIcon()
+    if placeZoom then placeZoom() end
+    if drawGrid then drawGrid() end
     if refreshSettings then refreshSettings() end
 end
 local function control(parent, label, x, y, width, callback)
@@ -834,13 +899,14 @@ local function copySettings(value)
     return result
 end
 local function resetPositions()
-    for i = 1, 12 do db.spells[i] = defaultSpell(i) end
+    for i = 1, MAX_BUTTONS do db.spells[i] = defaultSpell(i) end
     db.utilityLayout = { x = 0.5, y = 44 / UIParent:GetHeight(), size = 52, rows = 1, spacing = 10 }
     for _, key in ipairs({ "interact", "target", "switch", "map" }) do
         local enabled = db.controls[key].enabled
         db.controls[key] = defaultControl(key)
         db.controls[key].enabled = enabled
     end
+    db.zoom.x, db.zoom.y = nil, nil
     apply()
 end
 local function createPanel()
@@ -892,7 +958,9 @@ local function createPanel()
         local caption = label(parent, "", 16, -y - 10)
         button(parent, name .. "Decrease", "-", 216, y, 40, function() change(clamp(get() - 1, lo, hi())); apply() end)
         button(parent, name .. "Increase", "+", 264, y, 40, function() change(clamp(get() + 1, lo, hi())); apply() end)
-        updates[#updates + 1] = function() caption:SetText(text .. ": " .. get()) end
+        updates[#updates + 1] = function()
+            caption:SetText((type(text) == "function" and text() or text) .. ": " .. get())
+        end
     end
     local function range(parent, name, text, y, lo, hi, step, get, change, suffix)
         local caption = label(parent, "", 16, -y)
@@ -942,29 +1010,41 @@ local function createPanel()
         button(parent, "Appearance" .. parent:GetName(), "Border & glow", 16, y, 140, function() navigate("appearance") end)
         button(parent, "Visibility" .. parent:GetName(), "Visibility", 164, y, 140, function() navigate("visibility") end)
     end
-    local spellsPage = page("Spells", 244)
+    local spellsPage = page("Spells", 292)
     label(spellsPage, "Editing layer", 16, -10)
     local pageButton = button(spellsPage, "Layer", "", 126, 0, 178, function() editPage = editPage % 5 + 1; apply() end)
     counter(spellsPage, "SpellCount", "Spell buttons", 44, function() return db.count end,
-        function(value) db.count = value end, 1, function() return 12 end)
+        function(value) db.count = value end, 1, function() return MAX_BUTTONS end)
     range(spellsPage, "SelectedSize", "Button size", 96, 44, 140, 4,
         function() return selected and selected.kind == "spells" and configFor(selected).size or nil end,
         function(value) if selected then configFor(selected).size = value end end)
     links(spellsPage, 164)
-    label(spellsPage, "Drop a spell, item, or macro onto a circle.\nDrag the highlighted circle to move it.", 16, -212)
-    local utilityPage = page("Utility", 324)
+    button(spellsPage, "GridLink", "Grid snap", 16, 208, 288, function() navigate("grid") end)
+    label(spellsPage, "Drop a spell, item, or macro onto a circle.\nDrag the highlighted circle to move it.", 16, -260)
+    local gridPage = page("Grid", 284)
+    button(gridPage, "GridBack", "< Back to layout", 16, 0, 288, function() navigate("layout") end)
+    toggle(gridPage, "GridEnabled", "Snap to grid", 48, function() return db.grid.enabled end,
+        function(value) db.grid.enabled = value end)
+    range(gridPage, "GridX", "Column width (X)", 96, 20, 200, 2,
+        function() return db.grid.x end, function(value) db.grid.x = value end)
+    range(gridPage, "GridY", "Row height (Y)", 164, 20, 200, 2,
+        function() return db.grid.y end, function(value) db.grid.y = value end)
+    label(gridPage, "Spell circles, Interact, and Target snap their\ncentres to the lines, shown only while editing.", 16, -236)
+    local utilityPage = page("Utility", 368)
     counter(utilityPage, "UtilityCount", "Utility buttons", 0, function() return db.utilityCount end,
-        function(value) db.utilityCount = value end, 0, function() return 12 end)
-    counter(utilityPage, "UtilityRows", "Rows", 44,
+        function(value) db.utilityCount = value end, 0, function() return MAX_UTILITY end)
+    counter(utilityPage, "UtilityRows", function() return db.utilityLayout.vertical and "Columns" or "Rows" end, 44,
         function() return math.min(db.utilityLayout.rows, math.max(db.utilityCount, 1)) end,
         function(value) db.utilityLayout.rows = value end, 1, function() return math.max(db.utilityCount, 1) end)
-    range(utilityPage, "UtilitySize", "Icon size", 96, 44, 140, 4,
+    toggle(utilityPage, "UtilityVertical", "Vertical", 88, function() return db.utilityLayout.vertical end,
+        function(value) db.utilityLayout.vertical = value end)
+    range(utilityPage, "UtilitySize", "Icon size", 140, 44, 140, 4,
         function() return db.utilityLayout.size end, function(value) db.utilityLayout.size = value end)
-    range(utilityPage, "UtilitySpacing", "Spacing", 164, 0, 48, 2,
+    range(utilityPage, "UtilitySpacing", "Spacing", 208, 0, 48, 2,
         function() return db.utilityLayout.spacing end, function(value) db.utilityLayout.spacing = value end)
-    links(utilityPage, 232)
-    label(utilityPage, "Drag any utility icon to move the whole bar.\nSize and spacing apply to the entire grid.", 16, -280)
-    local controlsPage = page("Controls", 348)
+    links(utilityPage, 276)
+    label(utilityPage, "Drag any utility icon to move the whole bar.\nVertical stacks the buttons top to bottom.", 16, -324)
+    local controlsPage = page("Controls", 476)
     local controlButtons = {}
     for i, info in ipairs({ {"map", "Map", 4}, {"interact", "Interact", 1}, {"target", "Target", 2}, {"switch", "Set arrows", 3} }) do
         local key, index = info[1], info[3]
@@ -974,12 +1054,16 @@ local function createPanel()
         toggle(controlsPage, "Enable" .. key, "", (i - 1) * 44,
             function() return db.controls[key].enabled end, function(value) db.controls[key].enabled = value end)
     end
-    range(controlsPage, "ControlSize", "Selected control size", 192, 44, 140, 4,
+    toggle(controlsPage, "EnableZoom", "Zoom slider", 176,
+        function() return db.zoom.enabled end, function(value) db.zoom.enabled = value end)
+    range(controlsPage, "ControlSize", "Selected control size", 236, 44, 140, 4,
         function() return selected and selected.kind == "controls" and configFor(selected).size or nil end,
         function(value) if selected then configFor(selected).size = value end end)
-    button(controlsPage, "ControlAppearance", "Border & glow", 16, 260, 288, function() navigate("appearance") end)
-    label(controlsPage, "Tap a name to select, or toggle On / Off.\nDrag the selected control in the game.", 16, -308)
-    local appearance = page("Appearance", 368)
+    range(controlsPage, "ZoomWidth", "Zoom slider length", 304, 80, 320, 10,
+        function() return db.zoom.width end, function(value) db.zoom.width = value end)
+    button(controlsPage, "ControlAppearance", "Border & glow", 16, 372, 288, function() navigate("appearance") end)
+    label(controlsPage, "Tap a name to select, or toggle On / Off.\nDrag the selected control, or the zoom\nslider, in the game.", 16, -420)
+    local appearance = page("Appearance", 504)
     button(appearance, "AppearanceBack", "< Back to layout", 16, 0, 288, function() navigate("layout") end)
     local appearanceLabel = label(appearance, "", 16, -52)
     local colorButton = button(appearance, "Color", "Outline colour", 16, 76, 288, function()
@@ -990,12 +1074,18 @@ local function createPanel()
     local function style() return db.appearance[group == "utility" and "utility" or "spells"] end
     range(appearance, "Outline", "Outline opacity", 128, 0, 100, 1,
         function() return style().outlineAlpha * 100 end, function(value) style().outlineAlpha = value / 100 end, "%")
-    range(appearance, "Glow", "Glow strength", 196, 0, 100, 1,
+    range(appearance, "Icon", "Icon opacity", 196, 0, 100, 1,
+        function() return style().iconAlpha * 100 end, function(value) style().iconAlpha = value / 100 end, "%")
+    range(appearance, "Button", "Button opacity", 264, 0, 100, 1,
+        function() return style().buttonAlpha * 100 end, function(value) style().buttonAlpha = value / 100 end, "%")
+    range(appearance, "Glow", "Glow strength", 332, 0, 100, 1,
         function() return style().glow * 100 end, function(value) style().glow = value / 100 end, "%")
-    button(appearance, "ResetAppearance", "Reset this appearance", 16, 272, 288, function()
-        local config = style(); config.outlineColor, config.outlineAlpha, config.glow = nil, 1, 1; apply()
+    button(appearance, "ResetAppearance", "Reset this appearance", 16, 408, 288, function()
+        local config = style()
+        config.outlineColor, config.outlineAlpha, config.glow, config.iconAlpha, config.buttonAlpha = nil, 1, 1, 1, 1
+        apply()
     end)
-    label(appearance, "Spell and utility styles are independent.\nIcons stay visible at 0% outline opacity.", 16, -320)
+    label(appearance, "Button opacity makes the whole button see-through.\nSpell buttons' setting also covers Interact and Target.", 16, -456)
     local visibility = page("Visibility", 200)
     button(visibility, "VisibilityBack", "< Back to layout", 16, 0, 288, function() navigate("layout") end)
     local function visibleGroup() return db.visibility[group == "utility" and "utility" or "spells"] end
@@ -1022,7 +1112,24 @@ local function createPanel()
     local clearButton = button(more, "Clear", "Clear selected slot", 16, 188, 288, function()
         if selected and selected.kind ~= "controls" then db.bindings[selected:GetAttribute("binding")] = nil; apply() end
     end)
-    button(more, "ResetPositions", "Reset positions", 16, 232, 288, resetPositions)
+    -- Two taps: the first only arms it (the label asks again), the second resets, so a stray tap on a
+    -- touch screen can't scatter a whole layout. It disarms itself after a few seconds.
+    local resetButton, resetArmed, resetGen = nil, false, 0
+    local function disarmReset()
+        resetArmed, resetGen = false, resetGen + 1
+        resetButton:SetText("Reset positions"); resetButton.chosen = false; resetButton.paint(false)
+    end
+    resetButton = button(more, "ResetPositions", "Reset positions", 16, 232, 288, function()
+        if not resetArmed then
+            resetArmed, resetGen = true, resetGen + 1
+            resetButton:SetText("Tap again to reset all positions"); resetButton.chosen = true; resetButton.paint(false)
+            local gen = resetGen
+            if C_Timer and C_Timer.After then C_Timer.After(4, function() if resetGen == gen then disarmReset() end end) end
+            return
+        end
+        disarmReset()
+        resetPositions()
+    end)
     label(more, "Undo restores this editing session, including\nassignments. Done keeps your changes.", 16, -280)
     local undo = editorButton(panel, "SPTouchBarsEditorUndo", "Undo", 16, 0, 80, function()
         if not editSnapshot then return end
@@ -1043,7 +1150,8 @@ local function createPanel()
         previewButton:SetText(previewing and "Edit" or "Preview")
         previewButton.chosen = previewing; previewButton.paint(false)
         local active = pages[section == "layout" and (group == "spells" and "Spells" or group == "utility" and "Utility" or "Controls")
-            or section == "appearance" and "Appearance" or section == "visibility" and "Visibility" or "More"]
+            or section == "appearance" and "Appearance" or section == "visibility" and "Visibility"
+            or section == "grid" and "Grid" or "More"]
         for _, page in pairs(pages) do page:SetShown(page == active) end
         for key, tab in pairs(tabs) do tab.chosen = key == group; tab.paint(false) end
         for key, widget in pairs(controlButtons) do widget.chosen = selected and selected.index == key; widget.paint(false) end
@@ -1169,7 +1277,7 @@ local function createSettings()
         swatch:SetPoint("RIGHT", -12, 0)
         control(page, "Reset appearance", 250, -150, 220, function()
             local style = db.appearance[group]
-            style.outlineColor, style.outlineAlpha, style.glow = nil, 1, 1
+            style.outlineColor, style.outlineAlpha, style.glow, style.iconAlpha, style.buttonAlpha = nil, 1, 1, 1, 1
             selectionVisuals(); refreshSettings()
         end)
         local updates = {}
@@ -1195,12 +1303,15 @@ local function createSettings()
                 syncing = true; widget:SetValue(value); syncing = false
             end
         end
-        slider("outlineAlpha", "Outline opacity", -220, "OutlineOpacity")
-        slider("glow", "Glow intensity", -310, "Glow")
-        label(page, "Opacity changes the outline; glow controls the halo strength.\n"
-            .. "Icons stay visible at 0%. Press and selection feedback remain available.\n"
+        slider("outlineAlpha", "Outline opacity", -210, "OutlineOpacity")
+        slider("iconAlpha", "Icon opacity", -280, "IconOpacity")
+        slider("buttonAlpha", "Button opacity (see-through)", -350, "ButtonOpacity")
+        slider("glow", "Glow intensity", -420, "Glow")
+        label(page, (group == "spells" and "Button opacity fades whole buttons, Interact and Target included.\n"
+                or "Button opacity fades whole buttons so the game shows through.\n")
+            .. "Outline opacity changes the ring; icon opacity fades the spell art.\n"
             .. "Hidden slots keep their positions and assignments.\n"
-            .. "Edit layout reveals the configured slots, even when the bar is off.", 20, -410)
+            .. "Edit layout reveals the configured slots, even when the bar is off.", 20, -500)
         styleRefreshers[#styleRefreshers + 1] = function()
             enabled:SetText(db.visibility[group].enabled and "Bar: on" or "Bar: off")
             empty:SetText(db.visibility[group].hideEmpty and "Hide empty: on" or "Hide empty: off")
@@ -1228,6 +1339,116 @@ local function createSettings()
     end
 
 end
+-- A horizontal camera-zoom slider: right is closer, left farther. A touch can't turn the scroll wheel the
+-- game zooms with, so the slider sets the distance itself. Its value follows the camera (the wheel, a
+-- keybinding) except while a finger holds it and for a moment after, while the camera eases to the target.
+-- An ordinary frame, not a secure one: the camera calls aren't protected, so it works in combat too.
+local zoomBar, zoomTarget, zoomSyncing, zoomIdle = nil, nil, false, 0
+local function zoomMax()
+    local factor = tonumber(GetCVar and GetCVar("cameraDistanceMaxZoomFactor")) or 1.9
+    return 15 * clamp(factor, 1, 4)  -- the client's base 15 yards times its max-zoom factor
+end
+local function syncZoom()
+    if not zoomBar or not GetCameraZoom then return end
+    zoomSyncing = true
+    zoomBar:SetValue(1 - clamp(GetCameraZoom() / zoomMax(), 0, 1))
+    zoomSyncing, zoomTarget = false, nil
+end
+placeZoom = function()
+    if not zoomBar then return end
+    local config = db.zoom
+    zoomBar:SetSize(config.width, 20)
+    zoomBar:ClearAllPoints()
+    if config.x then zoomBar:SetPoint("CENTER", UIParent, "BOTTOMLEFT", config.x * UIParent:GetWidth(), config.y * UIParent:GetHeight())
+    else zoomBar:SetPoint("TOP", Minimap, "BOTTOM", 0, -48) end  -- below the minimap's coordinates and zone lines
+    zoomBar:SetShown(config.enabled)
+    zoomBar.mover:SetShown(editing and not previewing)
+end
+-- The grid spell circles snap to, drawn as faint lines over the game only while editing with it on.
+local gridFrame, gridLines = nil, {}
+drawGrid = function()
+    if not gridFrame then
+        gridFrame = CreateFrame("Frame", "SPTouchBarsGrid", UIParent)
+        gridFrame:SetAllPoints(UIParent)
+        gridFrame:SetFrameStrata("LOW")  -- under the circles and the inspector
+        gridFrame:EnableMouse(false)
+    end
+    local shown = editing and not previewing and db.grid.enabled
+    gridFrame:SetShown(shown)
+    local used = 0
+    if shown then
+        local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+        local function line(vertical, at)
+            used = used + 1
+            local texture = gridLines[used]
+            if not texture then
+                texture = gridFrame:CreateTexture(nil, "BACKGROUND")
+                texture:SetColorTexture(1, 1, 1, 0.14)
+                gridLines[used] = texture
+            end
+            texture:ClearAllPoints()
+            if vertical then
+                texture:SetSize(1, h); texture:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", at, 0)
+            else
+                texture:SetSize(w, 1); texture:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, at)
+            end
+            texture:Show()
+        end
+        for x = db.grid.x, w - 1, db.grid.x do line(true, x) end
+        for y = db.grid.y, h - 1, db.grid.y do line(false, y) end
+    end
+    for i = used + 1, #gridLines do gridLines[i]:Hide() end
+    gridFrame.lineCount = used
+end
+local function createZoom()
+    if not (CameraZoomIn and CameraZoomOut and GetCameraZoom) then return end
+    zoomBar = CreateFrame("Slider", "SPTouchBarsZoom", UIParent, "MinimalSliderTemplate")
+    zoomBar:SetFrameStrata("MEDIUM")
+    zoomBar:SetMinMaxValues(0, 1)
+    zoomBar:SetValueStep(0.01)
+    zoomBar:SetHitRectInsets(-10, -10, -16, -16)  -- a fingertip, not a cursor point
+    zoomBar:SetMovable(true)
+    zoomBar:SetClampedToScreen(true)
+    local back = zoomBar:CreateTexture(nil, "BACKGROUND")
+    back:SetPoint("TOPLEFT", -22, 4); back:SetPoint("BOTTOMRIGHT", 22, -4)
+    back:SetColorTexture(0, 0, 0, 0.3)
+    for _, info in ipairs({ { "-", "RIGHT", "LEFT", -6 }, { "+", "LEFT", "RIGHT", 6 } }) do
+        local sign = zoomBar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        sign:SetPoint(info[2], zoomBar, info[3], info[4], 0)
+        sign:SetText(info[1])
+    end
+    zoomBar:SetScript("OnValueChanged", function(_, value)
+        if zoomSyncing then return end
+        local target = (1 - value) * zoomMax()
+        local from = zoomTarget or GetCameraZoom()
+        -- From the last target, not the live distance, which lags while the camera eases.
+        if target > from then CameraZoomOut(target - from) elseif target < from then CameraZoomIn(from - target) end
+        zoomTarget, zoomIdle = target, 0
+    end)
+    zoomBar:SetScript("OnUpdate", function(_, elapsed)
+        zoomIdle = zoomIdle + elapsed
+        local held = zoomBar.IsDraggingThumb and zoomBar:IsDraggingThumb()
+        if held then zoomIdle = 0 elseif zoomIdle > 1 then zoomIdle = 0; syncZoom() end
+    end)
+    -- While editing, a cover takes the touch, so dragging moves the slider instead of zooming.
+    local mover = CreateFrame("Button", "SPTouchBarsZoomMover", zoomBar, "BackdropTemplate")
+    zoomBar.mover = mover
+    mover:SetPoint("TOPLEFT", -22, 8); mover:SetPoint("BOTTOMRIGHT", 22, -8)
+    mover:SetFrameLevel(zoomBar:GetFrameLevel() + 5)
+    mover:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    mover:SetBackdropColor(0.95, 0.69, 0.25, 0.15)
+    mover:SetBackdropBorderColor(0.95, 0.69, 0.25, 1)
+    mover:SetScript("OnMouseDown", function() if not InCombatLockdown() then zoomBar:StartMoving() end end)
+    mover:SetScript("OnMouseUp", function()
+        zoomBar:StopMovingOrSizing()
+        local x, y = zoomBar:GetCenter()
+        if x and y then
+            db.zoom.x, db.zoom.y = clamp(x / UIParent:GetWidth(), 0, 1), clamp(y / UIParent:GetHeight(), 0, 1)
+        end
+        placeZoom()
+    end)
+    syncZoom()
+end
 local function initialize()
     if initialized then return end
     if InCombatLockdown() then pendingInit = true; return end
@@ -1244,12 +1465,16 @@ local function initialize()
     controlsHeader:SetAllPoints(UIParent)
     controlsHeader:EnableMouse(false)
     createExtraControls()
-    for i = 1, 12 do
+    for i = 1, MAX_BUTTONS do
         spells[i] = createButton(header, "spells", i)
-        tools[i] = createButton(utilityGroup, "utility", i)
         header:SetFrameRef("button" .. i, spells[i])
+    end
+    for i = 1, MAX_UTILITY do
+        tools[i] = createButton(utilityGroup, "utility", i)
         utility:SetFrameRef("button" .. i, tools[i])
     end
+    header:SetAttribute("buttons", MAX_BUTTONS)
+    utility:SetAttribute("buttons", MAX_UTILITY)
     switch = roundControl("SPTouchBarsSwitch", header, "switch", "SecureHandlerClickTemplate")
     extras[3] = switch
     switch.translucent = true
@@ -1307,8 +1532,16 @@ local function initialize()
     RegisterStateDriver(utility, "visibility", visibility)
     RegisterStateDriver(controlsHeader, "visibility", visibility)
     controlsHeader:SetAttribute("_onstate-combat", COMBAT_SNIPPET)
+    createZoom()
     createPanel()
     createSettings()
+    -- The device's on-screen Layout key sends Ctrl+Shift+Alt+F12 (shims/appkit/spkeys.m): bound here,
+    -- at the override level so no keybinding of the player's is replaced, to the same toggle as /sptouch.
+    local layoutToggle = CreateFrame("Button", "SPTouchBarsLayoutToggle", UIParent)
+    layoutToggle:SetScript("OnClick", function() if initialized then setEditing(not editing) end end)
+    if SetOverrideBindingClick then
+        SetOverrideBindingClick(layoutToggle, true, "ALT-CTRL-SHIFT-F12", "SPTouchBarsLayoutToggle")
+    end
     initialized = true
     RegisterStateDriver(header, "combat", "[combat]1;0")
     RegisterStateDriver(utility, "combat", "[combat]1;0")

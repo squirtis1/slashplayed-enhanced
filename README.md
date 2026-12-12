@@ -1,5 +1,9 @@
 # Slashplayed Enhanced
 
+> **Heads-up:** this copy of Slashplayed Enhanced is being developed and tuned for the **iPhone Duo**.
+> Layout defaults (button sizes, positions, and look speed) are chosen for that phone, so expect to
+> adjust them on other iPhones and iPads.
+
 **World of Warcraft on iPad, with touch controls shaped by real play.**
 
 <p align="center">

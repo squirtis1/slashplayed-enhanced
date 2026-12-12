@@ -293,7 +293,8 @@ static void sp_key(UIKey *key, BOOL down) {
 }
 
 static void sp_touch_key(unsigned usage, BOOL down) {
-    sp_key_input(usage, usage == 0x2C ? @" " : @"", usage == 0x2C ? @" " : @"", down, YES);
+    NSString *chars = usage == 0x2C ? @" " : usage == 0x2B ? @"\t" : @"";  // Space and Tab type a character
+    sp_key_input(usage, chars, chars, down, YES);
 }
 
 static void sp_key_repeats(void) {
@@ -351,12 +352,14 @@ static void sp_post_motion(NSUInteger type, CGFloat dx, CGFloat dy) {
 // Raw and pointer movement side by side, while not frozen, to check the raw deltas' sign and scale.
 static CGFloat sp_cmp_raw_x, sp_cmp_raw_y, sp_cmp_ptr_x, sp_cmp_ptr_y;
 
-// raw: GCMouse's raw movement reports this movement too, once it has reported any.
-static void sp_mouse_moved_to(CGPoint p, NSUInteger type, BOOL raw) {
+// raw: GCMouse's raw movement reports this movement too, once it has reported any. look: what a frozen
+// (mouselook) move is multiplied by: a finger's drag turns faster than a point-for-point mouse would
+// (sp_look_speed), while the visible cursor, unfrozen, always stays under the finger.
+static void sp_mouse_moved_look(CGPoint p, NSUInteger type, BOOL raw, CGFloat look) {
     CGFloat dx = p.x - sp_pointer.x, dy = sp_pointer.y - p.y;
     sp_pointer = p;
     if (sp_mouse_frozen) {
-        if (!raw || !sp_raw_moves) sp_post_motion(type, dx, dy);
+        if (!raw || !sp_raw_moves) sp_post_motion(type, dx * look, dy * look);
         return;
     }
     sp_cmp_ptr_x += dx;
@@ -365,6 +368,14 @@ static void sp_mouse_moved_to(CGPoint p, NSUInteger type, BOOL raw) {
     sp_post_motion(type, dx, dy);
     sp_cursor_from_rects();
     sp_cursor_update();
+}
+static void sp_mouse_moved_to(CGPoint p, NSUInteger type, BOOL raw) { sp_mouse_moved_look(p, type, raw, 1); }
+
+// Settings > Touch > Look Speed (apps/client/spsettings.swift): 2, double the original, when unset.
+static CGFloat sp_look_speed(void) {
+    id saved = [NSUserDefaults.standardUserDefaults objectForKey:@"sp_look_speed"];
+    double v = [saved isKindOfClass:NSNumber.class] ? [saved doubleValue] : 2;
+    return isfinite(v) ? MAX(0.5, MIN(8, v)) : 2;  // the slider's 0.5 to 8
 }
 
 static void sp_raw_moved(float dx, float dy) {
@@ -683,6 +694,8 @@ static double sp_chord_window(void) {
 #include "spthumb.m"
 #include "spjoystick.m"
 #include "spkeys.m"
+#include "spwheel.m"
+#include "spchat.m"
 #endif
 
 @implementation SPInputView {
@@ -739,13 +752,25 @@ static double sp_chord_window(void) {
     _joystick = [[SPJoystick alloc] initWithFrame:CGRectZero];
     [self addSubview:_joystick];
     [self bringSubviewToFront:_thumbButton];  // R remains usable if its target overlaps the touch shield
+    __weak SPInputView *weakSelf = self;  // the keys keep their blocks, and the view keeps the keys
     _keyboardButtons = @[
         [[SPKeyboardButton alloc] initWithName:@"ctrl" label:@"Ctrl" usage:0xE0 position:CGPointMake(0.32, 1)],
         [[SPKeyboardButton alloc] initWithName:@"shift" label:@"Shift" usage:0xE1 position:CGPointMake(0.44, 1)],
         [[SPKeyboardButton alloc] initWithName:@"alt" label:@"Alt" usage:0xE2 position:CGPointMake(0.56, 1)],
+        [[SPKeyboardButton alloc] initWithName:@"tab" label:@"Tab" usage:0x2B position:CGPointMake(0.2, 1)],
         [[SPKeyboardButton alloc] initWithName:@"space" label:@"Space" usage:0x2C position:CGPointMake(1, 1)],
+        // Tap keys, top center where the game's own frames leave room: Esc opens the game menu, and
+        // Ctrl+Shift+Alt+F12 is the binding SPTouchBars sets for its layout editor (/sptouch).
+        [[SPKeyboardButton alloc] initWithName:@"menu" label:@"ESC" tapping:@[@0x29] position:CGPointMake(0.46, 0)],
+        [[SPKeyboardButton alloc] initWithName:@"layout" label:@"Layout" tapping:@[@0xE0, @0xE1, @0xE2, @0x45]
+                                      position:CGPointMake(0.54, 0)],
+        // The on-screen keyboard's composer (spchat.m): chat, typing into a focused box, or paste.
+        [[SPKeyboardButton alloc] initWithName:@"chat" label:@"Chat" action:^{ if (weakSelf) sp_chat_open(weakSelf); }
+                                      position:CGPointMake(0.62, 0)],
+        // The scroll wheel (spwheel.m): drag up or down for mouse-wheel notches at the pointer. Left edge,
+        // midway up, clear of the joystick below it. Starts hidden, like the held keys.
+        [[SPWheelControl alloc] initWithPosition:CGPointMake(0, 0.45)],
     ];
-    // Put modifier targets and R above Space's invisible margin, as with the joystick shield.
     for (SPKeyboardButton *button in _keyboardButtons.reverseObjectEnumerator) [self addSubview:button];
     [self bringSubviewToFront:_thumbButton];
     NSNotificationCenter *notifications = NSNotificationCenter.defaultCenter;
@@ -1073,7 +1098,11 @@ static double sp_chord_window(void) {
     UITouch *mover = [self sp_mover:touches];
     CGPoint p = [touches containsObject:mover] ? [self sp_location:mover] : sp_pointer;
     [self sp_buttons:[self sp_mask:event touches:touches] at:p];
-    if (p.x != sp_pointer.x || p.y != sp_pointer.y) sp_mouse_moved_to(p, sp_motion_type(), [self sp_raw:mover]);
+    CGFloat look = 1;
+#if !TARGET_OS_VISION
+    if ([touches containsObject:mover] && sp_finger(mover)) look = sp_look_speed();  // fingers only
+#endif
+    if (p.x != sp_pointer.x || p.y != sp_pointer.y) sp_mouse_moved_look(p, sp_motion_type(), [self sp_raw:mover], look);
 }
 
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {

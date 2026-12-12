@@ -1184,6 +1184,11 @@ clang target differs. The differences:
   copies only those; otherwise the game fetches only what it plays. MoP Classic's blocks
   (~23 GB) are spread over every archive of the Mac's store, so a copy of it takes all ~150 GB.
 - **Frame rate.** The client isn't capped at 60 fps, so on a ProMotion iPad it renders at 120 fps.
+  iOS holds an iPhone app to 60 unless its Info.plist sets `CADisableMinimumFrameDurationOnPhone`,
+  which the device app now does; Settings > Display > High Frame Rate (`spframerate.h`) then decides.
+  Off (an iPhone's default), the present hooks send plain presents with a 1/60 s minimum duration
+  and the display mode reports 60 Hz; on (an iPad's default), the screen's own rate is reported and
+  presents go out unpaced.
 
 Retail on the iPad needs ~150 GB free and 8 GB of memory. On an M2 iPad (8 GB, streaming from a fresh
 start) it reached character select 58 s after launch and played at ~56 fps, with the footprint

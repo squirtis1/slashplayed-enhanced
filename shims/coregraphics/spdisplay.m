@@ -7,6 +7,7 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <objc/message.h>
 #include "../appkit/spdisplaygeometry.h"
+#include "../appkit/spframerate.h"
 
 static const uint32_t sp_display = 1;
 
@@ -184,10 +185,11 @@ size_t sp_CGDisplayModeGetPixelHeight(SPDisplayMode *m) __asm__("_CGDisplayModeG
 size_t sp_CGDisplayModeGetPixelHeight(SPDisplayMode *m) {
     return m ? (size_t)m->pixels.height : 0;
 }
-// The client already presents at about 60 fps; keep telling it 60 until that's looked at.
+// The screen's own rate (120 on ProMotion) with Settings > Display > High Frame Rate on, else 60, so the
+// game's frame-rate limit and vsync agree with the 60 the present hooks hold it to (spframerate.h).
 double sp_CGDisplayModeGetRefreshRate(SPDisplayMode *m) __asm__("_CGDisplayModeGetRefreshRate");
 double sp_CGDisplayModeGetRefreshRate(SPDisplayMode *m) {
-    return 60;
+    return sp_display_refresh_rate();
 }
 uint32_t sp_CGDisplayModeGetIOFlags(SPDisplayMode *m) __asm__("_CGDisplayModeGetIOFlags");
 uint32_t sp_CGDisplayModeGetIOFlags(SPDisplayMode *m) {

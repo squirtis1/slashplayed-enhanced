@@ -155,7 +155,7 @@ static void sp_test_joystick(SPInputView *view, SPThumbButton *thumb, SPJoystick
             ^{
                 sp_test_check(launcherDisconnected, @"The launcher does not connect a controller before the game starts.");
                 sp_test_check(frames == 1, @"The first game frame announces readiness exactly once.");
-                sp_test_check(!stick.hidden && stick.bounds.size.width == 156, @"The joystick is enabled at its default size.");
+                sp_test_check(!stick.hidden && stick.bounds.size.width == 108, @"The joystick is enabled at its default size.");
                 sp_test_check([GCController.controllers containsObject:stick.controller], @"The virtual stick is enumerated as a connected controller.");
                 sp_test_check(sp_test_axis(stick, 0, 0), @"The real controller starts neutral.");
                 sp_test_check([view hitTest:stick.center withEvent:nil] == stick, @"The joystick owns its touch.");
@@ -241,7 +241,7 @@ static void sp_test_joystick(SPInputView *view, SPThumbButton *thumb, SPJoystick
                 [defaults setDouble:1000 forKey:sp_joystick_size_key]; [stick layoutInRect:safe];
                 sp_test_check(stick.bounds.size.width == 260, @"Too-large saved joystick sizes are clamped.");
                 [defaults setObject:@"invalid" forKey:sp_joystick_size_key]; [stick layoutInRect:safe];
-                sp_test_check(stick.bounds.size.width == 156, @"Malformed joystick sizes use the default.");
+                sp_test_check(stick.bounds.size.width == 108, @"Malformed joystick sizes use the default.");
                 [defaults setObject:@[@"bad", @1] forKey:sp_joystick_position_key]; [stick layoutInRect:safe];
                 sp_test_check(CGRectContainsRect(safe, stick.frame), @"Malformed coordinates fall back safely.");
                 [defaults setObject:@[@(-20), @100] forKey:sp_joystick_position_key]; [stick layoutInRect:safe];
