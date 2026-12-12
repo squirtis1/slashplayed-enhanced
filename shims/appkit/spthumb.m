@@ -14,7 +14,7 @@ static NSString *const sp_thumb_position_key = @"sp_thumb_position";
 static NSString *const sp_thumb_size_key = @"sp_thumb_size";
 // Keep the default and limits in step with Settings > Touch (spsettings.swift).
 // 44 is the slider's 58% (of 76, the original default), sized for a phone.
-static const CGFloat sp_thumb_default_size = 44, sp_thumb_min_size = 44, sp_thumb_max_size = 152;
+static const CGFloat sp_thumb_default_size = 44, sp_thumb_min_size = 22, sp_thumb_max_size = 152;
 
 @interface SPThumbButton : UIControl
 - (void)layoutInRect:(CGRect)rect;

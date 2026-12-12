@@ -37,7 +37,7 @@ All notable changes to Slashplayed are documented here. The format is based on
 - Reset positions in the layout editor asks for a second tap ("Tap again to reset all positions")
   before it moves anything, so a stray tap can't undo a layout. It cancels itself after a few seconds.
 - Keyboard buttons can shrink to half their default size: the Button Size slider now goes down
-  to 29%.
+  to 29%. The R (right-click) button's size slider goes down to 29% too.
 - An on-screen Scroll Wheel (Settings > Controls > Keyboard Buttons), a tall pill with grooves that
   roll under your finger and a haptic tick per notch: drag a finger up or down on it
   to scroll like a mouse wheel, so the camera zooms, or OpenMap's map zooms when you last tapped the

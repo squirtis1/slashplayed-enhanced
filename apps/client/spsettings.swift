@@ -43,7 +43,7 @@ private let thumbSizeKey = "sp_thumb_size"
 private let thumbDefaultSize = 44.0  // the slider's 58%, sized for a phone
 // The slider's percentages stay relative to the original defaults, so a size reads the same as before.
 private let thumbPercentBase = 76.0
-private let thumbSizeRange = 44.0...152.0
+private let thumbSizeRange = 22.0...152.0  // 29% to 200%, the keyboard buttons' range
 // spjoystick.m exposes only a virtual controller's left stick, with its own saved geometry.
 private let joystickEnabledKey = "sp_joystick_enabled"
 private let joystickPositionKey = "sp_joystick_position"
@@ -771,7 +771,7 @@ struct SettingsView: View {
                 Slider(value: Binding(get: { settings.now.thumbSize }, set: {
                     settings.now.thumbSize = $0
                     UserDefaults.standard.set($0, forKey: thumbSizeKey)
-                }), in: thumbSizeRange, step: 4)
+                }), in: thumbSizeRange, step: 2)
                 .accessibilityLabel("Thumb Button Size")
             }
             .disabled(!settings.now.thumbEnabled)

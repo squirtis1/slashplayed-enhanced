@@ -203,10 +203,10 @@ static void sp_test_run(SPInputView *view, SPThumbButton *thumb) {
     sp_test_check(restored.bounds.size.width == 74 && CGRectContainsRect(CGRectMake(0, 0, 100, 90), restored.frame), @"A small window temporarily shrinks a large target.");
     [restored layoutInRect:safe];
     sp_test_check(restored.bounds.size.width == 152, @"The preferred size returns when the window grows.");
-    [defaults setDouble:44 forKey:sp_thumb_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
-    sp_test_check(thumb.bounds.size.width == 44, @"The minimum size is a usable touch target.");
+    [defaults setDouble:22 forKey:sp_thumb_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
+    sp_test_check(thumb.bounds.size.width == 22, @"The minimum size matches the keyboard buttons'.");
     [defaults setDouble:-100 forKey:sp_thumb_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
-    sp_test_check(thumb.bounds.size.width == 44, @"Saved sizes below the range are clamped.");
+    sp_test_check(thumb.bounds.size.width == 22, @"Saved sizes below the range are clamped.");
     [defaults setDouble:1000 forKey:sp_thumb_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
     sp_test_check(thumb.bounds.size.width == 152, @"Saved sizes above the range are clamped.");
     [defaults setObject:@"invalid" forKey:sp_thumb_size_key]; [view setNeedsLayout]; [view layoutIfNeeded];
